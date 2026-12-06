@@ -1,6 +1,6 @@
 {
-    "name": "ruangaman",
-    "short_name": "ruangaman",
+    "name": "antiBully app",
+    "short_name": "antiBully",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
@@ -33,3 +33,4 @@
         }
     ]
 }
+

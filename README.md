@@ -1,3 +1,3 @@
-# ruangaman
+# antiBully app
 
-A new Flutter project.
+RuangAman - platform anti bullying untuk siswa dan Guru BK.
