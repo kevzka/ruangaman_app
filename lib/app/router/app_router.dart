@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/auth/domain/user_role.dart';
+import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/register_page.dart';
+import '../../features/auth/presentation/pages/role_selection_page.dart';
+import '../../features/auth/presentation/state/auth_controller.dart';
+import '../../features/student/presentation/pages/student_home_page.dart';
+import '../../features/teacher/presentation/pages/teacher_home_page.dart';
+
+/// Path routing aplikasi.
+class AppRoutes {
+  const AppRoutes._();
+
+  static const String role = '/role';
+  static const String login = '/login';
+  static const String register = '/register';
+  static const String student = '/student';
+  static const String teacher = '/teacher';
+}
+
+/// Halaman tujuan sesuai peran akun yang sedang login.
+String homeRouteFor(UserRole? role) =>
+    role == UserRole.teacher ? AppRoutes.teacher : AppRoutes.student;
+
+/// Membangun router dengan guard berbasis status autentikasi.
+GoRouter buildAppRouter(AuthController controller) {
+  return GoRouter(
+    initialLocation: AppRoutes.role,
+    refreshListenable: controller,
+    redirect: (BuildContext context, GoRouterState state) {
+      final bool loggedIn = controller.isAuthenticated;
+      final String location = state.matchedLocation;
+
+      final bool atRole = location == AppRoutes.role;
+      final bool atLogin = location.startsWith(AppRoutes.login);
+      final bool atRegister = location.startsWith(AppRoutes.register);
+      final bool atStudent = location.startsWith(AppRoutes.student);
+      final bool atTeacher = location.startsWith(AppRoutes.teacher);
+
+      if (!loggedIn && (atStudent || atTeacher)) {
+        return AppRoutes.role;
+      }
+      if (loggedIn && (atRole || atLogin || atRegister)) {
+        return homeRouteFor(controller.account?.role);
+      }
+      return null;
+    },
+    routes: <RouteBase>[
+      GoRoute(
+        path: AppRoutes.role,
+        builder: (BuildContext context, GoRouterState state) => const RoleSelectionPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (BuildContext context, GoRouterState state) {
+          final String? role = state.uri.queryParameters['role'];
+          return LoginPage(
+            role: UserRole.fromValue(role),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        builder: (BuildContext context, GoRouterState state) {
+          final String? role = state.uri.queryParameters['role'];
+          return RegisterPage(
+            role: UserRole.fromValue(role),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.student,
+        builder: (BuildContext context, GoRouterState state) {
+          final account = controller.account;
+          return StudentHomePage(
+            name: account?.fullName,
+            phone: account?.phone,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.teacher,
+        builder: (BuildContext context, GoRouterState state) {
+          final account = controller.account;
+          return TeacherHomePage(
+            name: account?.fullName,
+            phone: account?.phone,
+          );
+        },
+      ),
+    ],
+  );
+}
