@@ -1,0 +1,212 @@
+import '../../../../features/auth/domain/user_role.dart';
+
+/// Label anonim yang dipakai database pada view bermasking.
+const String kAnonymousStudentLabel = 'Anonymous Student';
+const String kAnonymousTeacherLabel = 'Anonymous Teacher';
+
+/// Label anonim yang ditampilkan ke pengguna (Bahasa Indonesia).
+const String kAnonymousStudentLabelId = 'Siswa Anonim';
+const String kAnonymousTeacherLabelId = 'Guru Anonim';
+
+/// Menerjemahkan label anonim dari database ke label Bahasa Indonesia.
+String localizeAnonymousLabel(String? raw) {
+  if (raw == null || raw.isEmpty) return '';
+  if (raw.toLowerCase() == 'anonymous student') return kAnonymousStudentLabelId;
+  if (raw.toLowerCase() == 'anonymous teacher') return kAnonymousTeacherLabelId;
+  return raw;
+}
+
+/// Status lifecycle sebuah laporan (cerminan enum `report_status`).
+enum ReportStatus {
+  open('open'),
+  claimed('claimed'),
+  inProgress('in_progress'),
+  resolved('resolved'),
+  closed('closed');
+
+  const ReportStatus(this.value);
+
+  /// Nilai yang disimpan di database.
+  final String value;
+
+  static ReportStatus fromValue(String? raw) {
+    switch (raw) {
+      case 'claimed':
+        return ReportStatus.claimed;
+      case 'in_progress':
+        return ReportStatus.inProgress;
+      case 'resolved':
+        return ReportStatus.resolved;
+      case 'closed':
+        return ReportStatus.closed;
+      default:
+        return ReportStatus.open;
+    }
+  }
+
+  /// Label yang tampil di UI (mengikuti label prototype Figma).
+  String get label {
+    switch (this) {
+      case ReportStatus.open:
+        return 'Baru';
+      case ReportStatus.claimed:
+      case ReportStatus.inProgress:
+        return 'Diproses';
+      case ReportStatus.resolved:
+      case ReportStatus.closed:
+        return 'Selesai';
+    }
+  }
+
+  /// True bila laporan sudah tidak aktif (tidak perlu balasan lagi).
+  bool get isFinished =>
+      this == ReportStatus.resolved || this == ReportStatus.closed;
+
+  /// True bila guru sudah mengambil alih percakapan.
+  bool get isHandled => this != ReportStatus.open;
+}
+
+/// Kategori kejadian yang tersedia (cerminan check constraint DB).
+enum ReportCategory {
+  perundungan('perundungan', 'Perundungan'),
+  kekerasanFisik('kekerasan_fisik', 'Kekerasan fisik'),
+  kekerasanVerbal('kekerasan_verbal', 'Kekerasan verbal'),
+  penindakan('penindakan', 'Penindakan'),
+  pencurian('pencurian', 'Pencurian'),
+  intimidasi('intimidasi', 'Intimidasi'),
+  diskriminasi('diskriminasi', 'Diskriminasi'),
+  cyberbullying('cyberbullying', 'Cyberbullying'),
+  lainnya('lainnya', 'Lainnya');
+
+  const ReportCategory(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  static ReportCategory fromValue(String? raw) {
+    for (final ReportCategory category in ReportCategory.values) {
+      if (category.value == raw) return category;
+    }
+    return ReportCategory.lainnya;
+  }
+}
+
+/// Entitas laporan yang sudah dimasking oleh view `reports_masked`.
+class Report {
+  const Report({
+    required this.id,
+    required this.ticketCode,
+    required this.title,
+    required this.description,
+    required this.category,
+    required this.isStudentAnonymous,
+    required this.status,
+    required this.createdAt,
+    this.studentName,
+    this.teacherName,
+    this.assignedTeacherId,
+    this.lastMessagePreview,
+  });
+
+  final String id;
+  final String ticketCode;
+  final String title;
+  final String description;
+  final ReportCategory category;
+  final bool isStudentAnonymous;
+  final ReportStatus status;
+  final DateTime createdAt;
+
+  /// Nama pelapor (sudah dimasking DB menjadi "Anonymous Student" bila anonim).
+  final String? studentName;
+
+  /// Nama guru yang menangani (sudah dimasking DB).
+  final String? teacherName;
+
+  final String? assignedTeacherId;
+  final String? lastMessagePreview;
+
+  /// Nama pelapor siap tampil (Bahasa Indonesia).
+  String get displayStudentName => localizeAnonymousLabel(studentName);
+
+  /// Nama guru siap tampil (Bahasa Indonesia).
+  String get displayTeacherName => localizeAnonymousLabel(teacherName);
+
+  factory Report.fromRow(Map<String, dynamic> row) {
+    return Report(
+      id: '${row['id'] ?? ''}',
+      ticketCode: '${row['ticket_code'] ?? ''}',
+      title: '${row['title'] ?? ''}',
+      description: '${row['description'] ?? ''}',
+      category: ReportCategory.fromValue(row['category'] as String?),
+      isStudentAnonymous: row['is_student_anonymous'] == true,
+      status: ReportStatus.fromValue(row['status'] as String?),
+      createdAt:
+          DateTime.tryParse('${row['created_at'] ?? ''}') ?? DateTime.now(),
+      studentName: row['student_name'] as String?,
+      teacherName: row['teacher_name'] as String?,
+      assignedTeacherId: row['assigned_teacher_id'] as String?,
+      lastMessagePreview: row['last_message_preview'] as String?,
+    );
+  }
+}
+
+/// Peran pengirim pesan pada percakapan.
+enum ReportSenderRole {
+  siswa('student'),
+  guru('teacher');
+
+  const ReportSenderRole(this.value);
+
+  final String value;
+
+  static ReportSenderRole fromValue(String? raw) =>
+      raw == 'teacher' ? ReportSenderRole.guru : ReportSenderRole.siswa;
+
+  /// Peran yang setara pada domain auth.
+  UserRole get userRole =>
+      this == ReportSenderRole.guru ? UserRole.teacher : UserRole.student;
+}
+
+/// Satu pesan pada percakapan laporan (sudah dimasking oleh view
+/// `report_messages_masked`).
+class ReportMessage {
+  const ReportMessage({
+    required this.id,
+    required this.reportId,
+    required this.content,
+    required this.senderRole,
+    required this.createdAt,
+    this.senderName,
+    this.isTeacherAnonymous = false,
+  });
+
+  final String id;
+  final String reportId;
+  final String content;
+  final ReportSenderRole senderRole;
+  final DateTime createdAt;
+
+  /// Nama pengirim yang sudah dimasking DB.
+  final String? senderName;
+
+  final bool isTeacherAnonymous;
+
+  bool get isFromTeacher => senderRole == ReportSenderRole.guru;
+
+  /// Nama pengirim siap tampil (Bahasa Indonesia).
+  String get displaySenderName => localizeAnonymousLabel(senderName);
+
+  factory ReportMessage.fromRow(Map<String, dynamic> row) {
+    return ReportMessage(
+      id: '${row['id'] ?? ''}',
+      reportId: '${row['report_id'] ?? ''}',
+      content: '${row['content'] ?? ''}',
+      senderRole: ReportSenderRole.fromValue(row['sender_role'] as String?),
+      createdAt:
+          DateTime.tryParse('${row['created_at'] ?? ''}') ?? DateTime.now(),
+      senderName: row['sender_name'] as String?,
+      isTeacherAnonymous: row['is_teacher_anonymous'] == true,
+    );
+  }
+}

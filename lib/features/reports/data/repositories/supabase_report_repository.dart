@@ -1,0 +1,336 @@
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../domain/entities/report.dart';
+import '../../domain/repositories/report_repository.dart';
+
+/// Implementasi repository laporan berbasis Supabase.
+///
+/// Catatan keamanan:
+/// - Data laporan & pesan SELALU dibaca lewat view bermasking
+///   (`reports_masked`, `report_messages_masked`) sehingga identitas asli
+///   tidak pernah terkirim ke perangkat saat mode anonim aktif.
+/// - Guru tidak boleh insert langsung ke `report_messages` (ditolak trigger);
+///   ia memakai RPC `teacher_reply_and_claim` yang aman terhadap balapan.
+class SupabaseReportRepository implements ReportRepository {
+  SupabaseReportRepository({SupabaseClient? client}) : _client = client;
+
+  final SupabaseClient? _client;
+
+  /// Client Supabase; diambil lazy agar repository aman dibuat sebelum
+  /// `Supabase.initialize` (mis. pada unit test).
+  SupabaseClient get client => _client ?? Supabase.instance.client;
+
+  static const String _reportsView = 'reports_masked';
+  static const String _messagesView = 'report_messages_masked';
+
+  @override
+  Future<ReportResult<Report>> createReport({
+    required String title,
+    String description = '',
+    ReportCategory category = ReportCategory.lainnya,
+    bool isAnonymous = true,
+  }) async {
+    try {
+      final Map<String, dynamic>? data = await client.rpc(
+        'create_report',
+        params: <String, dynamic>{
+          'p_title': title,
+          'p_description': description,
+          'p_category': category.value,
+          'p_anonymous': isAnonymous,
+        },
+      );
+      if (data == null) {
+        return const ReportResult<Report>.failure(
+          'Laporan gagal dibuat. Coba lagi beberapa saat.',
+        );
+      }
+      return ReportResult<Report>.success(Report.fromRow(data));
+    } on PostgrestException catch (error) {
+      return ReportResult<Report>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<Report>.failure(
+        'Gagal terhubung ke server. Periksa koneksi internetmu.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<Report>> findByTicketCode(String ticketCode) async {
+    try {
+      final Map<String, dynamic>? data = await client.rpc(
+        'my_report_by_ticket_code',
+        params: <String, dynamic>{'p_ticket_code': ticketCode.trim()},
+      );
+      if (data == null) {
+        return const ReportResult<Report>.failure(
+          'Kode tiket tidak ditemukan.',
+        );
+      }
+      return ReportResult<Report>.success(Report.fromRow(data));
+    } on PostgrestException catch (error) {
+      return ReportResult<Report>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<Report>.failure(
+        'Gagal terhubung ke server. Periksa koneksi internetmu.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<List<Report>>> myReports() async {
+    try {
+      final List<Map<String, dynamic>> rows = await client
+          .from(_reportsView)
+          .select(_reportColumns)
+          .order('created_at', ascending: false);
+      return ReportResult<List<Report>>.success(
+        rows.map(Report.fromRow).toList(growable: false),
+      );
+    } on PostgrestException catch (error) {
+      return ReportResult<List<Report>>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<List<Report>>.failure(
+        'Gagal memuat daftar laporan.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<List<Report>>> teacherReports() async {
+    try {
+      final List<Map<String, dynamic>> rows = await client
+          .from(_reportsView)
+          .select(_reportColumns)
+          .order('created_at', ascending: false);
+      return ReportResult<List<Report>>.success(
+        rows.map(Report.fromRow).toList(growable: false),
+      );
+    } on PostgrestException catch (error) {
+      return ReportResult<List<Report>>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<List<Report>>.failure(
+        'Gagal memuat daftar laporan.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<Report>> reportById(String reportId) async {
+    try {
+      final Map<String, dynamic>? row = await client
+          .from(_reportsView)
+          .select(_reportColumns)
+          .eq('id', reportId)
+          .maybeSingle();
+      if (row == null) {
+        return const ReportResult<Report>.failure(
+          'Laporan tidak ditemukan atau tidak dapat diakses.',
+        );
+      }
+      return ReportResult<Report>.success(Report.fromRow(row));
+    } on PostgrestException catch (error) {
+      return ReportResult<Report>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<Report>.failure('Gagal memuat laporan.');
+    }
+  }
+
+  @override
+  Future<ReportResult<List<ReportMessage>>> messages(String reportId) async {
+    try {
+      final List<Map<String, dynamic>> rows = await client
+          .from(_messagesView)
+          .select(_messageColumns)
+          .eq('report_id', reportId)
+          .order('created_at', ascending: true);
+      return ReportResult<List<ReportMessage>>.success(
+        rows.map(ReportMessage.fromRow).toList(growable: false),
+      );
+    } on PostgrestException catch (error) {
+      return ReportResult<List<ReportMessage>>.failure(
+        _readableError(error.message),
+      );
+    } catch (_) {
+      return const ReportResult<List<ReportMessage>>.failure(
+        'Gagal memuat pesan.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<ReportMessage>> sendMessage({
+    required String reportId,
+    required String content,
+  }) async {
+    try {
+      final Map<String, dynamic> row = await client
+          .from('report_messages')
+          .insert(<String, dynamic>{
+            'report_id': reportId,
+            'sender_id': client.auth.currentUser?.id,
+            'content': content.trim(),
+          })
+          .select(_messageColumns)
+          .single();
+      return ReportResult<ReportMessage>.success(ReportMessage.fromRow(row));
+    } on PostgrestException catch (error) {
+      return ReportResult<ReportMessage>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<ReportMessage>.failure(
+        'Pesan gagal dikirim. Coba lagi.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<ReportMessage>> replyAndClaim({
+    required String reportId,
+    required String content,
+    required bool isAnonymous,
+  }) async {
+    try {
+      final Map<String, dynamic> row = await client.rpc(
+        'teacher_reply_and_claim',
+        params: <String, dynamic>{
+          'p_report_id': reportId,
+          'p_content': content.trim(),
+          'p_anonymous': isAnonymous,
+        },
+      );
+      return ReportResult<ReportMessage>.success(ReportMessage.fromRow(row));
+    } on PostgrestException catch (error) {
+      return ReportResult<ReportMessage>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<ReportMessage>.failure(
+        'Balasan gagal dikirim. Coba lagi.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<Report>> updateStatus({
+    required String reportId,
+    required ReportStatus status,
+  }) async {
+    try {
+      final Map<String, dynamic> row = await client.rpc(
+        'teacher_update_report_status',
+        params: <String, dynamic>{
+          'p_report_id': reportId,
+          'p_status': status.value,
+        },
+      );
+      return ReportResult<Report>.success(Report.fromRow(row));
+    } on PostgrestException catch (error) {
+      return ReportResult<Report>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<Report>.failure(
+        'Status laporan gagal diperbarui.',
+      );
+    }
+  }
+
+  @override
+  Stream<List<Report>> watchReports() {
+    return _watchTable(
+      table: 'reports',
+      channelName: 'reports-live',
+      read: myReports,
+    );
+  }
+
+  @override
+  Stream<List<ReportMessage>> watchMessages(String reportId) {
+    return _watchTable(
+      table: 'report_messages',
+      channelName: 'messages-live-$reportId',
+      filter: PostgresChangeFilter(
+        type: PostgresChangeFilterType.eq,
+        column: 'report_id',
+        value: reportId,
+      ),
+      read: () => messages(reportId),
+    );
+  }
+
+  /// Berlangganan perubahan realtime pada sebuah tabel, lalu membaca ulang
+  /// data lewat view bermasking. View tidak bisa disubscribe langsung, jadi
+  /// perubahan dideteksi pada tabel dasar dan datanya selalu diambil dari
+  /// view agar masking tetap berlaku.
+  Stream<List<T>> _watchTable<T>({
+    required String table,
+    required String channelName,
+    required Future<ReportResult<List<T>>> Function() read,
+    PostgresChangeFilter? filter,
+  }) {
+    late final StreamController<List<T>> controller;
+    RealtimeChannel? channel;
+
+    Future<void> emit() async {
+      final ReportResult<List<T>> result = await read();
+      if (!controller.isClosed && result.isSuccess) {
+        controller.add(result.data ?? <T>[]);
+      }
+    }
+
+    controller = StreamController<List<T>>.broadcast(
+      onListen: () async {
+        await emit();
+        final RealtimeChannel created = client.channel(channelName);
+        channel = created;
+        created.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: table,
+          filter: filter,
+          callback: (PostgresChangePayload _) => emit(),
+        );
+        created.subscribe((RealtimeSubscribeStatus status, Object? _) {
+          if (status == RealtimeSubscribeStatus.subscribed) {
+            emit();
+          }
+        });
+      },
+      onCancel: () async {
+        await channel?.unsubscribe();
+        channel = null;
+      },
+    );
+
+    return controller.stream;
+  }
+
+  String _readableError(String message) {
+    final String lower = message.toLowerCase();
+    if (lower.contains('another teacher already claimed')) {
+      return 'Another teacher already claimed this report';
+    }
+    if (lower.contains('kode tiket tidak ditemukan')) {
+      return 'Kode tiket tidak ditemukan.';
+    }
+    if (lower.contains('hanya siswa yang dapat membuat laporan')) {
+      return 'Hanya akun siswa yang dapat membuat laporan.';
+    }
+    if (lower.contains('row-level security') ||
+        lower.contains('violates row-level security policy')) {
+      return 'Kamu tidak punya akses ke data ini.';
+    }
+    if (lower.contains('jwt') || lower.contains('token')) {
+      return 'Sesi kamu sudah habis. Silakan masuk kembali.';
+    }
+    return message;
+  }
+
+  static const String _reportColumns =
+      'id, ticket_code, title, description, category, is_student_anonymous, '
+      'status, created_at, updated_at, claimed_at, resolved_at, '
+      'last_message_at, last_message_preview, student_id, student_name, '
+      'assigned_teacher_id, teacher_name';
+
+  static const String _messageColumns =
+      'id, report_id, content, is_teacher_anonymous, created_at, sender_id, '
+      'sender_name, sender_role';
+}

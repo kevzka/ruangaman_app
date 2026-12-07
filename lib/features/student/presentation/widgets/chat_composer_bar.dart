@@ -9,10 +9,14 @@ class ChatComposerBar extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onSend,
+    this.isSending = false,
   });
 
   final TextEditingController controller;
   final VoidCallback onSend;
+
+  /// True saat pesan sedang dikirim ke server.
+  final bool isSending;
 
   @override
   State<ChatComposerBar> createState() => _ChatComposerBarState();
@@ -67,6 +71,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                 controller: widget.controller,
                 minLines: 1,
                 maxLines: 4,
+                enabled: !widget.isSending,
                 style: AppTextStyles.body,
                 decoration: InputDecoration(
                   isDense: true,
@@ -83,7 +88,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
           ),
           const SizedBox(width: AppSpacing.s12),
           InkWell(
-            onTap: widget.onSend,
+            onTap: widget.isSending ? null : widget.onSend,
             borderRadius: BorderRadius.circular(AppRadius.pill),
             child: Container(
               width: 44,
@@ -93,13 +98,22 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                 color: Color(0xFF3E6A99),
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                _hasText
-                    ? Icons.arrow_upward_rounded
-                    : Icons.keyboard_arrow_down_rounded,
-                color: AppColors.white,
-                size: 22,
-              ),
+              child: widget.isSending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.white,
+                      ),
+                    )
+                  : Icon(
+                      _hasText
+                          ? Icons.arrow_upward_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.white,
+                      size: 22,
+                    ),
             ),
           ),
         ],

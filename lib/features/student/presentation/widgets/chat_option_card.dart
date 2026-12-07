@@ -15,6 +15,7 @@ class ChatOptionCard extends StatelessWidget {
     required this.title,
     required this.description,
     this.isSecondary = false,
+    this.isBusy = false,
     this.ticketController,
     this.onContinue,
     this.onStartNew,
@@ -23,6 +24,10 @@ class ChatOptionCard extends StatelessWidget {
   final String title;
   final String description;
   final bool isSecondary;
+
+  /// Menonaktifkan aksi selama proses ke server berjalan.
+  final bool isBusy;
+
   final TextEditingController? ticketController;
   final VoidCallback? onContinue;
   final VoidCallback? onStartNew;
@@ -48,12 +53,17 @@ class ChatOptionCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.s16),
           if (isSecondary)
-            _SecondaryAction(label: 'Mulai Chat Baru', onPressed: onStartNew)
+            _SecondaryAction(
+              label: 'Mulai Chat Baru',
+              isBusy: isBusy,
+              onPressed: onStartNew,
+            )
           else ...<Widget>[
             Text('Kode tiket', style: AppTextStyles.label),
             const SizedBox(height: AppSpacing.s8),
             TextField(
               controller: ticketController,
+              enabled: !isBusy,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => onContinue?.call(),
               style: AppTextStyles.body,
@@ -66,7 +76,11 @@ class ChatOptionCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.s16),
-            _PrimaryAction(label: 'Lanjut', onPressed: onContinue),
+            _PrimaryAction(
+              label: 'Lanjut',
+              isBusy: isBusy,
+              onPressed: onContinue,
+            ),
           ],
         ],
       ),
@@ -75,9 +89,14 @@ class ChatOptionCard extends StatelessWidget {
 }
 
 class _PrimaryAction extends StatelessWidget {
-  const _PrimaryAction({required this.label, required this.onPressed});
+  const _PrimaryAction({
+    required this.label,
+    required this.isBusy,
+    required this.onPressed,
+  });
 
   final String label;
+  final bool isBusy;
   final VoidCallback? onPressed;
 
   @override
@@ -86,16 +105,27 @@ class _PrimaryAction extends StatelessWidget {
       width: double.infinity,
       height: 48,
       child: Material(
-        color: AppColors.primary,
+        color: isBusy
+            ? AppColors.primary.withValues(alpha: 0.6)
+            : AppColors.primary,
         borderRadius: BorderRadius.circular(AppRadius.bigButton),
         child: InkWell(
-          onTap: onPressed,
+          onTap: isBusy ? null : onPressed,
           borderRadius: BorderRadius.circular(AppRadius.bigButton),
           child: Center(
-            child: Text(
-              label,
-              style: AppTextStyles.button.copyWith(color: AppColors.white),
-            ),
+            child: isBusy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.white,
+                    ),
+                  )
+                : Text(
+                    label,
+                    style: AppTextStyles.button.copyWith(color: AppColors.white),
+                  ),
           ),
         ),
       ),
@@ -104,9 +134,14 @@ class _PrimaryAction extends StatelessWidget {
 }
 
 class _SecondaryAction extends StatelessWidget {
-  const _SecondaryAction({required this.label, required this.onPressed});
+  const _SecondaryAction({
+    required this.label,
+    required this.isBusy,
+    required this.onPressed,
+  });
 
   final String label;
+  final bool isBusy;
   final VoidCallback? onPressed;
 
   @override
@@ -118,7 +153,7 @@ class _SecondaryAction extends StatelessWidget {
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(AppRadius.bigButton),
         child: InkWell(
-          onTap: onPressed,
+          onTap: isBusy ? null : onPressed,
           borderRadius: BorderRadius.circular(AppRadius.bigButton),
           child: Container(
             alignment: Alignment.center,
@@ -126,10 +161,19 @@ class _SecondaryAction extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.bigButton),
               border: Border.all(color: AppColors.primary, width: 1),
             ),
-            child: Text(
-              label,
-              style: AppTextStyles.button.copyWith(color: AppColors.primary),
-            ),
+            child: isBusy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primary,
+                    ),
+                  )
+                : Text(
+                    label,
+                    style: AppTextStyles.button.copyWith(color: AppColors.primary),
+                  ),
           ),
         ),
       ),

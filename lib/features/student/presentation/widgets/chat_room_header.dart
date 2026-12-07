@@ -3,35 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 
-/// Status tiket pada ruang chat siswa.
-enum ChatTicketStatus {
-  baru,
-  diproses,
-  selesai;
-
-  String get label {
-    switch (this) {
-      case ChatTicketStatus.baru:
-        return 'Baru';
-      case ChatTicketStatus.diproses:
-        return 'Diproses';
-      case ChatTicketStatus.selesai:
-        return 'Selesai';
-    }
-  }
-
-  Color get badgeColor {
-    switch (this) {
-      case ChatTicketStatus.baru:
-        return AppColors.primary;
-      case ChatTicketStatus.diproses:
-        return AppColors.warning;
-      case ChatTicketStatus.selesai:
-        return AppColors.secondary;
-    }
-  }
-}
-
 /// Header ruang chat: tombol kembali, nama "Guru", kode tiket, badge status.
 class ChatRoomHeader extends StatelessWidget {
   const ChatRoomHeader({
@@ -113,5 +84,34 @@ class ChatRoomHeader extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Status tiket pada ruang chat siswa.
+enum ChatTicketStatus {
+  baru,
+  diproses,
+  selesai;
+
+  String get label {
+    switch (this) {
+      case ChatTicketStatus.baru:
+        return 'Baru';
+      case ChatTicketStatus.diproses:
+        return 'Diproses';
+      case ChatTicketStatus.selesai:
+        return 'Selesai';
+    }
+  }
+
+  Color get badgeColor {
+    switch (this) {
+      case ChatTicketStatus.baru:
+        return AppColors.primary;
+      case ChatTicketStatus.diproses:
+        return AppColors.warning;
+      case ChatTicketStatus.selesai:
+        return AppColors.secondary;
+    }
   }
 }

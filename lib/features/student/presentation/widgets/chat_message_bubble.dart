@@ -3,38 +3,37 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 
-/// Siapa pengirim pesan pada ruang chat.
-enum ChatMessageAuthor { guru, siswa }
-
-/// Satu pesan pada ruang chat.
-class ChatMessage {
-  const ChatMessage({
+/// Gelembung pesan pada ruang chat siswa.
+///
+/// Sumber data: `report_messages_masked` (identitas sudah dimasking DB).
+class ChatMessageBubble extends StatelessWidget {
+  const ChatMessageBubble({
+    super.key,
     required this.text,
-    required this.author,
+    required this.isFromTeacher,
+    this.senderName,
     this.isSystem = false,
   });
 
   final String text;
-  final ChatMessageAuthor author;
+
+  /// True bila pesan dikirim oleh guru (bubble di kiri).
+  final bool isFromTeacher;
+
+  /// Nama pengirim yang sudah dimasking ("Siswa Anonim" / nama guru).
+  final String? senderName;
 
   /// Pesan sistem (contoh: perubahan status laporan) ditampilkan di tengah.
   final bool isSystem;
-}
-
-/// Gelembung pesan: guru di kiri (putih + border), siswa di kanan (biru muda).
-class ChatMessageBubble extends StatelessWidget {
-  const ChatMessageBubble({super.key, required this.message});
-
-  final ChatMessage message;
 
   @override
   Widget build(BuildContext context) {
-    if (message.isSystem) {
+    if (isSystem) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
         child: Center(
           child: Text(
-            message.text,
+            text,
             textAlign: TextAlign.center,
             style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
           ),
@@ -42,10 +41,8 @@ class ChatMessageBubble extends StatelessWidget {
       );
     }
 
-    final bool fromTeacher = message.author == ChatMessageAuthor.guru;
-
     return Align(
-      alignment: fromTeacher ? Alignment.centerLeft : Alignment.centerRight,
+      alignment: isFromTeacher ? Alignment.centerLeft : Alignment.centerRight,
       child: Container(
         constraints: const BoxConstraints(maxWidth: 260),
         margin: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
@@ -54,13 +51,29 @@ class ChatMessageBubble extends StatelessWidget {
           vertical: AppSpacing.s12,
         ),
         decoration: BoxDecoration(
-          color: fromTeacher ? AppColors.white : const Color(0xFFEAF1F9),
+          color: isFromTeacher ? AppColors.white : const Color(0xFFEAF1F9),
           borderRadius: BorderRadius.circular(AppRadius.card),
-          border: fromTeacher
+          border: isFromTeacher
               ? Border.all(color: const Color(0xFFE3E8EE))
               : null,
         ),
-        child: Text(message.text, style: AppTextStyles.body),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (senderName != null && senderName!.isNotEmpty) ...<Widget>[
+              Text(
+                senderName!,
+                style: AppTextStyles.small.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.s4),
+            ],
+            Text(text, style: AppTextStyles.body),
+          ],
+        ),
       ),
     );
   }

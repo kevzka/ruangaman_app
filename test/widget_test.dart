@@ -1,23 +1,64 @@
-﻿import 'package:antibully_app/app/app.dart';
+import 'package:antibully_app/app/app.dart';
 import 'package:antibully_app/features/auth/domain/entities/auth_account.dart';
 import 'package:antibully_app/features/auth/domain/user_role.dart';
 import 'package:antibully_app/features/auth/presentation/state/auth_controller.dart';
+import 'package:antibully_app/features/reports/domain/entities/report.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/fake_auth_repository.dart';
+import 'helpers/fake_report_repository.dart';
 
 /// Membangun aplikasi dengan router sungguhan dan repository palsu.
 /// Sesi sudah dipulihkan sebelum widget dirender.
 Future<Widget> buildTestApp({
   AuthAccount? account,
   FakeAuthRepository? repository,
+  FakeReportRepository? reportRepository,
 }) async {
   final FakeAuthRepository repo =
       repository ?? FakeAuthRepository(account: account);
   final AuthController authController = AuthController(repo);
   await authController.bootstrap();
-  return AntiBullyApp(authController: authController);
+  return AntiBullyApp(
+    authController: authController,
+    reportRepository: reportRepository ?? FakeReportRepository(),
+  );
+}
+
+const AuthAccount studentBudi = AuthAccount(
+  id: 'u1',
+  email: 'siswa.budi@sma-1.sch.id',
+  fullName: 'Budi Santoso',
+  role: UserRole.student,
+  phone: '08123456789',
+);
+
+const AuthAccount teacherAndi = AuthAccount(
+  id: 'u2',
+  email: 'guru.andi@sma-1.sch.id',
+  fullName: 'Andi Prasetyo, S.Pd.',
+  role: UserRole.teacher,
+  phone: '08123456790',
+);
+
+Report buildReport({
+  String id = 'r1',
+  String ticketCode = 'RA-7K4Q-92XM',
+  String title = 'Diganggu teman sekelas',
+  ReportStatus status = ReportStatus.open,
+}) {
+  return Report(
+    id: id,
+    ticketCode: ticketCode,
+    title: title,
+    description: 'Cerita detail kejadian.',
+    category: ReportCategory.perundungan,
+    isStudentAnonymous: true,
+    status: status,
+    createdAt: DateTime.now(),
+    studentName: 'Siswa Anonim',
+  );
 }
 
 void main() {
@@ -141,17 +182,7 @@ void main() {
   testWidgets('akun dummy siswa mengarahkan ke halaman dummy siswa', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      await buildTestApp(
-        account: const AuthAccount(
-          id: 'u1',
-          email: 'siswa.budi@sma-1.sch.id',
-          fullName: 'Budi Santoso',
-          role: UserRole.student,
-          phone: '08123456789',
-        ),
-      ),
-    );
+    await tester.pumpWidget(await buildTestApp(account: studentBudi));
     await tester.pumpAndSettle();
 
     expect(find.text('Kamu tidak sendirian.'), findsOneWidget);
@@ -167,17 +198,7 @@ void main() {
   testWidgets('akun dummy guru mengarahkan ke halaman dummy guru', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      await buildTestApp(
-        account: const AuthAccount(
-          id: 'u2',
-          email: 'guru.andi@sma-1.sch.id',
-          fullName: 'Andi Prasetyo, S.Pd.',
-          role: UserRole.teacher,
-          phone: '08123456790',
-        ),
-      ),
-    );
+    await tester.pumpWidget(await buildTestApp(account: teacherAndi));
     await tester.pumpAndSettle();
 
     expect(find.text('Selamat pagi, Andi Prasetyo'), findsOneWidget);
@@ -250,17 +271,7 @@ void main() {
   testWidgets('beranda siswa bisa membuka halaman masuk chat S5', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      await buildTestApp(
-        account: const AuthAccount(
-          id: 'u1',
-          email: 'siswa.budi@sma-1.sch.id',
-          fullName: 'Budi Santoso',
-          role: UserRole.student,
-          phone: '08123456789',
-        ),
-      ),
-    );
+    await tester.pumpWidget(await buildTestApp(account: studentBudi));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Chat dengan Guru'));
@@ -275,18 +286,33 @@ void main() {
     expect(find.text('Lupa kode tiket?'), findsOneWidget);
   });
 
-  testWidgets('S5 membuka ruang chat S6 dengan kode tiket', (
+  testWidgets('S5 membuka formulir laporan baru saat tombol mulai chat baru ditekan', (
     WidgetTester tester,
   ) async {
+    await tester.pumpWidget(await buildTestApp(account: studentBudi));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chat dengan Guru'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mulai Chat Baru'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mulai laporan baru'), findsOneWidget);
+    expect(find.text('Judul kejadian'), findsOneWidget);
+    expect(find.text('Kirim secara anonim'), findsOneWidget);
+    expect(find.text('Buat laporan'), findsOneWidget);
+  });
+
+  testWidgets('S5 membuat laporan lewat database lalu menampilkan kode tiket', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository reportRepository = FakeReportRepository(
+      createdReport: buildReport(ticketCode: 'RA-ABCD-1234'),
+    );
     await tester.pumpWidget(
       await buildTestApp(
-        account: const AuthAccount(
-          id: 'u1',
-          email: 'siswa.budi@sma-1.sch.id',
-          fullName: 'Budi Santoso',
-          role: UserRole.student,
-          phone: '08123456789',
-        ),
+        account: studentBudi,
+        reportRepository: reportRepository,
       ),
     );
     await tester.pumpAndSettle();
@@ -296,55 +322,159 @@ void main() {
     await tester.tap(find.text('Mulai Chat Baru'));
     await tester.pumpAndSettle();
 
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Contoh: Diganggu teman sekelas'),
+      'Diganggu teman sekelas',
+    );
+    await tester.ensureVisible(find.text('Buat laporan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buat laporan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Laporan berhasil dibuat'), findsOneWidget);
+    expect(find.text('RA-ABCD-1234'), findsOneWidget);
+  });
+
+  testWidgets('S5 memvalidasi kode tiket ke database sebelum membuka ruang chat', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository reportRepository = FakeReportRepository(
+      reports: <Report>[buildReport(ticketCode: 'RA-7K4Q-92XM')],
+    );
+    await tester.pumpWidget(
+      await buildTestApp(
+        account: studentBudi,
+        reportRepository: reportRepository,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chat dengan Guru'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'RA-7K4Q-92XM'),
+      'RA-7K4Q-92XM',
+    );
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    expect(reportRepository.lastTicketCode, 'RA-7K4Q-92XM');
     expect(find.text('Guru'), findsOneWidget);
-    expect(find.text('RA-3M8P-7JQD'), findsOneWidget);
-    expect(find.text('Baru'), findsOneWidget);
     expect(find.text('Mulai cerita di sini'), findsOneWidget);
+  });
+
+  testWidgets('S5 menampilkan pesan error saat kode tiket tidak valid', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository reportRepository = FakeReportRepository(
+      failOnFind: true,
+    );
+    await tester.pumpWidget(
+      await buildTestApp(
+        account: studentBudi,
+        reportRepository: reportRepository,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chat dengan Guru'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'RA-7K4Q-92XM'),
+      'RA-XXXX-0000',
+    );
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kode tiket tidak ditemukan'), findsOneWidget);
+  });
+
+  testWidgets('ruang chat S6 memuat pesan dari database', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository reportRepository = FakeReportRepository(
+      reports: <Report>[buildReport()],
+      messageList: <ReportMessage>[
+        ReportMessage(
+          id: 'm1',
+          reportId: 'r1',
+          content: 'Halo Bu, saya diganggu di kelas kemarin.',
+          senderRole: ReportSenderRole.siswa,
+          createdAt: DateTime.now(),
+          senderName: 'Siswa Anonim',
+        ),
+        ReportMessage(
+          id: 'm2',
+          reportId: 'r1',
+          content: 'Halo, terima kasih sudah menghubungi.',
+          senderRole: ReportSenderRole.guru,
+          createdAt: DateTime.now(),
+          senderName: 'Andi Prasetyo',
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      await buildTestApp(
+        account: studentBudi,
+        reportRepository: reportRepository,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chat dengan Guru'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'RA-7K4Q-92XM'),
+      'RA-7K4Q-92XM',
+    );
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Halo Bu, saya diganggu di kelas kemarin.'),
+      findsOneWidget,
+    );
+    expect(find.text('Halo, terima kasih sudah menghubungi.'), findsOneWidget);
     expect(find.text('Bantuan sekarang'), findsOneWidget);
     expect(find.text('Tulis pesanmu di sini...'), findsOneWidget);
   });
 
-  testWidgets('ruang chat S6 menampilkan pesan guru dan siswa', (
+  testWidgets('ruang chat S6 mengirim pesan ke database', (
     WidgetTester tester,
   ) async {
+    final FakeReportRepository reportRepository = FakeReportRepository(
+      reports: <Report>[buildReport()],
+    );
     await tester.pumpWidget(
       await buildTestApp(
-        account: const AuthAccount(
-          id: 'u1',
-          email: 'siswa.budi@sma-1.sch.id',
-          fullName: 'Budi Santoso',
-          role: UserRole.student,
-          phone: '08123456789',
-        ),
+        account: studentBudi,
+        reportRepository: reportRepository,
       ),
     );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Chat dengan Guru'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mulai Chat Baru'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'RA-7K4Q-92XM'),
+      'RA-7K4Q-92XM',
+    );
+    await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Aku mau cerita dulu'));
     await tester.pumpAndSettle();
 
+    expect(reportRepository.lastMessageContent, 'Aku mau cerita dulu');
     expect(find.text('Aku mau cerita dulu'), findsWidgets);
-    expect(find.text('Mulai cerita di sini'), findsNothing);
   });
+
   testWidgets('ruang chat guru G6 menampilkan header, status, dan pesan', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      await buildTestApp(
-        account: const AuthAccount(
-          id: 'u2',
-          email: 'guru.andi@sma-1.sch.id',
-          fullName: 'Andi Prasetyo, S.Pd.',
-          role: UserRole.teacher,
-          phone: '081234567894',
-        ),
-      ),
-    );
+    await tester.pumpWidget(await buildTestApp(account: teacherAndi));
     await tester.pumpAndSettle();
 
     final Finder row = find.text('Terima kasih Bu, boleh saya cerita lagi?');
