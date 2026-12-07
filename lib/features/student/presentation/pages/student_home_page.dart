@@ -1,17 +1,17 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/di/auth_scope.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
-import '../../../../shared/widgets/student_bottom_nav.dart';
+import '../../../../shared/widgets/bottom_nav.dart';
 import '../widgets/student_action_card.dart';
 import '../widgets/student_emergency_notice.dart';
 import '../widgets/student_hero_card.dart';
 
 /// Beranda Siswa.
-/// Sumber desain: Figma `13 Prototype Student App` → `S1 - Beranda Siswa` (360 x 800).
+/// Sumber desain: Figma `13 Prototype Student App` â†’ `S1 - Beranda Siswa` (360 x 800).
 class StudentHomePage extends StatefulWidget {
   const StudentHomePage({super.key, this.name, this.phone});
 
@@ -39,7 +39,7 @@ class _StudentHomePageState extends State<StudentHomePage> {
         bottom: false,
         child: _tabIndex == 0 ? _buildBeranda() : _buildComingSoon(),
       ),
-      bottomNavigationBar: StudentBottomNav(
+      bottomNavigationBar: AppBottomNav(
         currentIndex: _tabIndex,
         onSelected: (int index) => setState(() => _tabIndex = index),
       ),
@@ -72,7 +72,7 @@ class _StudentHomePageState extends State<StudentHomePage> {
           ),
           const SizedBox(height: AppSpacing.s16),
           StudentActionCard(
-            title: 'Chat dengan Guru BK',
+            title: 'Chat dengan Guru',
             subtitle: 'Ngobrol secara aman dan rahasia',
             icon: Icons.chat_bubble_rounded,
             iconBackground: const Color(0xFFE6F3EE),

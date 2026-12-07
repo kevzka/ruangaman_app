@@ -27,8 +27,8 @@ class AppConfig {
   /// Nama peran siswa.
   static const String studentLabel = 'Siswa';
 
-  /// Nama peran guru BK.
-  static const String teacherLabel = 'Guru BK';
+  /// Nama peran guru.
+  static const String teacherLabel = 'Guru';
 
   /// URL Supabase project.
   static const String supabaseUrl = String.fromEnvironment(

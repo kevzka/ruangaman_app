@@ -9,6 +9,7 @@ import '../../features/auth/presentation/state/auth_controller.dart';
 import '../../features/student/presentation/pages/student_chat_entry_page.dart';
 import '../../features/student/presentation/pages/student_chat_room_page.dart';
 import '../../features/student/presentation/pages/student_home_page.dart';
+import '../../features/teacher/presentation/pages/teacher_chat_room_page.dart';
 import '../../features/teacher/presentation/pages/teacher_home_page.dart';
 
 /// Path routing aplikasi.
@@ -22,6 +23,7 @@ class AppRoutes {
   static const String teacher = '/teacher';
   static const String studentChat = '/student/chat';
   static const String studentChatRoom = '/student/chat/room';
+  static const String teacherChatRoom = '/teacher/chat/room';
 }
 
 /// Halaman tujuan sesuai peran akun yang sedang login.
@@ -101,6 +103,13 @@ GoRouter buildAppRouter(AuthController controller) {
             name: account?.fullName,
             phone: account?.phone,
           );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.teacherChatRoom,
+        builder: (BuildContext context, GoRouterState state) {
+          final String? code = state.uri.queryParameters['kode'];
+          return TeacherChatRoomPage(ticketCode: code ?? 'RA-7K4Q-92XM');
         },
       ),
     ],

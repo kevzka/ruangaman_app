@@ -134,7 +134,7 @@ class _ChatEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.s16),
           Text(
-            'Kirim pesan pertama kamu. Guru BK biasanya membalas dalam satu jam '
+            'Kirim pesan pertama kamu. Guru biasanya membalas dalam satu jam '
             'pada jam sekolah.',
             textAlign: TextAlign.center,
             style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),

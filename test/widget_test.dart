@@ -156,7 +156,7 @@ void main() {
 
     expect(find.text('Kamu tidak sendirian.'), findsOneWidget);
     expect(find.text('Lapor Kejadian'), findsOneWidget);
-    expect(find.text('Chat dengan Guru BK'), findsOneWidget);
+    expect(find.text('Chat dengan Guru'), findsOneWidget);
     expect(find.text('Cek Status Tiket'), findsOneWidget);
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Laporan'), findsOneWidget);
@@ -180,8 +180,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Beranda Guru BK'), findsOneWidget);
-    expect(find.text('Halo, Andi Prasetyo, S.Pd.!'), findsOneWidget);
+    expect(find.text('Selamat pagi, Andi Prasetyo'), findsOneWidget);
+    expect(find.text('Perlu ditindaklanjuti'), findsOneWidget);
+    expect(find.text('Pesan belum dibaca'), findsOneWidget);
   });
 
   testWidgets('login gagal menampilkan pesan error dari server', (
@@ -243,7 +244,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.lastIdentifier, 'guru.andi@sma-1.sch.id');
-    expect(find.text('Beranda Guru BK'), findsOneWidget);
+    expect(find.text('Selamat pagi, Andi Prasetyo'), findsOneWidget);
   });
 
   testWidgets('beranda siswa bisa membuka halaman masuk chat S5', (
@@ -262,7 +263,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Chat dengan Guru BK'));
+    await tester.tap(find.text('Chat dengan Guru'));
     await tester.pumpAndSettle();
 
     expect(find.text('Masuk Chat'), findsOneWidget);
@@ -290,12 +291,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Chat dengan Guru BK'));
+    await tester.tap(find.text('Chat dengan Guru'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mulai Chat Baru'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Guru BK'), findsOneWidget);
+    expect(find.text('Guru'), findsOneWidget);
     expect(find.text('RA-3M8P-7JQD'), findsOneWidget);
     expect(find.text('Baru'), findsOneWidget);
     expect(find.text('Mulai cerita di sini'), findsOneWidget);
@@ -319,7 +320,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Chat dengan Guru BK'));
+    await tester.tap(find.text('Chat dengan Guru'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mulai Chat Baru'));
     await tester.pumpAndSettle();
@@ -329,5 +330,33 @@ void main() {
 
     expect(find.text('Aku mau cerita dulu'), findsWidgets);
     expect(find.text('Mulai cerita di sini'), findsNothing);
+  });
+  testWidgets('ruang chat guru G6 menampilkan header, status, dan pesan', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      await buildTestApp(
+        account: const AuthAccount(
+          id: 'u2',
+          email: 'guru.andi@sma-1.sch.id',
+          fullName: 'Andi Prasetyo, S.Pd.',
+          role: UserRole.teacher,
+          phone: '081234567894',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final Finder row = find.text('Terima kasih Bu, boleh saya cerita lagi?');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Siswa anonim'), findsOneWidget);
+    expect(find.text('Diproses'), findsOneWidget);
+    expect(find.text('Status laporan diubah menjadi Diproses.'), findsOneWidget);
+    expect(find.text('Terima kasih'), findsOneWidget);
+    expect(find.text('Tulis pesanmu di sini...'), findsOneWidget);
   });
 }

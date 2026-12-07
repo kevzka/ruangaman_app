@@ -32,7 +32,7 @@ enum ChatTicketStatus {
   }
 }
 
-/// Header ruang chat: tombol kembali, nama "Guru BK", kode tiket, badge status.
+/// Header ruang chat: tombol kembali, nama "Guru", kode tiket, badge status.
 class ChatRoomHeader extends StatelessWidget {
   const ChatRoomHeader({
     super.key,
@@ -81,7 +81,7 @@ class ChatRoomHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text('Guru BK', style: AppTextStyles.h3),
+                Text('Guru', style: AppTextStyles.h3),
                 const SizedBox(height: 2),
                 Text(
                   ticketCode,

@@ -1,26 +1,42 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 
-/// Bottom navigation Student App.
-/// Sumber desain: Figma `13 Prototype Student App` â†’ component set
-/// `Bottom Nav/Student` (Beranda, Laporan, Chat, Profil).
-class StudentBottomNav extends StatelessWidget {
-  const StudentBottomNav({
+/// Bottom navigation generik yang dipakai bersama oleh Student dan Guru.
+///
+/// Sumber desain: Figma `antiBully` → component set `Bottom Nav/Student`
+/// (Beranda, Laporan, Chat, Profil) dan `Bottom Nav/Guru`
+/// (Beranda, Laporan, Pesan, Profil).
+///
+/// Item dikonfigurasi lewat [items] agar file ini tidak terikat pada satu
+/// peran dan dapat dipakai oleh fitur apa pun.
+class AppBottomNav extends StatelessWidget {
+  const AppBottomNav({
     super.key,
     required this.currentIndex,
     required this.onSelected,
+    this.items = AppBottomNav.studentItems,
   });
 
   final int currentIndex;
   final ValueChanged<int> onSelected;
+  final List<BottomNavItem> items;
 
-  static const List<StudentNavItem> items = <StudentNavItem>[
-    StudentNavItem(label: 'Beranda', icon: Icons.home_outlined),
-    StudentNavItem(label: 'Laporan', icon: Icons.description_outlined),
-    StudentNavItem(label: 'Chat', icon: Icons.chat_bubble_outline_rounded),
-    StudentNavItem(label: 'Profil', icon: Icons.person_outline_rounded),
+  /// Preset Student: Beranda, Laporan, Chat, Profil.
+  static const List<BottomNavItem> studentItems = <BottomNavItem>[
+    BottomNavItem(label: 'Beranda', icon: Icons.home_outlined),
+    BottomNavItem(label: 'Laporan', icon: Icons.description_outlined),
+    BottomNavItem(label: 'Chat', icon: Icons.chat_bubble_outline_rounded),
+    BottomNavItem(label: 'Profil', icon: Icons.person_outline_rounded),
+  ];
+
+  /// Preset Guru: Beranda, Laporan, Pesan, Profil.
+  static const List<BottomNavItem> teacherItems = <BottomNavItem>[
+    BottomNavItem(label: 'Beranda', icon: Icons.home_outlined),
+    BottomNavItem(label: 'Laporan', icon: Icons.description_outlined),
+    BottomNavItem(label: 'Pesan', icon: Icons.chat_bubble_outline_rounded),
+    BottomNavItem(label: 'Profil', icon: Icons.person_outline_rounded),
   ];
 
   @override
@@ -38,7 +54,7 @@ class StudentBottomNav extends StatelessWidget {
             children: <Widget>[
               for (int i = 0; i < items.length; i++)
                 Expanded(
-                  child: _StudentNavTile(
+                  child: _BottomNavTile(
                     item: items[i],
                     selected: i == currentIndex,
                     onTap: () => onSelected(i),
@@ -52,14 +68,14 @@ class StudentBottomNav extends StatelessWidget {
   }
 }
 
-class _StudentNavTile extends StatelessWidget {
-  const _StudentNavTile({
+class _BottomNavTile extends StatelessWidget {
+  const _BottomNavTile({
     required this.item,
     required this.selected,
     required this.onTap,
   });
 
-  final StudentNavItem item;
+  final BottomNavItem item;
   final bool selected;
   final VoidCallback onTap;
 
@@ -92,8 +108,9 @@ class _StudentNavTile extends StatelessWidget {
   }
 }
 
-class StudentNavItem {
-  const StudentNavItem({required this.label, required this.icon});
+/// Satu item pada [AppBottomNav].
+class BottomNavItem {
+  const BottomNavItem({required this.label, required this.icon});
 
   final String label;
   final IconData icon;

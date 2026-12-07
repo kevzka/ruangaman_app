@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
-import '../../../../shared/widgets/student_bottom_nav.dart';
+import '../../../../shared/widgets/bottom_nav.dart';
 import '../widgets/chat_option_card.dart';
 
 /// Halaman "Masuk Chat".
@@ -120,7 +120,7 @@ class _StudentChatEntryPageState extends State<StudentChatEntryPage> {
           ),
         ),
       ),
-      bottomNavigationBar: StudentBottomNav(
+      bottomNavigationBar: AppBottomNav(
         currentIndex: 2,
         onSelected: (int index) {
           if (index == 0) {
