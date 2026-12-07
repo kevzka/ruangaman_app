@@ -58,7 +58,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Portal Siswa'), findsOneWidget);
-    expect(find.text('Email sekolah atau nomor HP'), findsOneWidget);
+    expect(find.text('Nomor HP'), findsOneWidget);
     expect(find.text('Kata sandi'), findsOneWidget);
   });
 
@@ -154,9 +154,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Beranda Siswa'), findsOneWidget);
-    expect(find.text('Halo, Budi Santoso!'), findsOneWidget);
-    expect(find.textContaining('08123456789'), findsOneWidget);
+    expect(find.text('Kamu tidak sendirian.'), findsOneWidget);
+    expect(find.text('Lapor Kejadian'), findsOneWidget);
+    expect(find.text('Chat dengan Guru BK'), findsOneWidget);
+    expect(find.text('Cek Status Tiket'), findsOneWidget);
+    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('Laporan'), findsOneWidget);
+    expect(find.text('Chat'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
   });
 
   testWidgets('akun dummy guru mengarahkan ke halaman dummy guru', (
@@ -189,7 +194,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'nama@sekolah.sch.id atau 08123456789'),
+      find.widgetWithText(TextField, '08123456789'),
       'siswa.budi@sma-1.sch.id',
     );
     await tester.enterText(
@@ -225,7 +230,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'nama@sekolah.sch.id atau 08123456789'),
+      find.widgetWithText(TextField, '08123456789'),
       'guru.andi@sma-1.sch.id',
     );
     await tester.enterText(
@@ -239,5 +244,90 @@ void main() {
 
     expect(repository.lastIdentifier, 'guru.andi@sma-1.sch.id');
     expect(find.text('Beranda Guru BK'), findsOneWidget);
+  });
+
+  testWidgets('beranda siswa bisa membuka halaman masuk chat S5', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      await buildTestApp(
+        account: const AuthAccount(
+          id: 'u1',
+          email: 'siswa.budi@sma-1.sch.id',
+          fullName: 'Budi Santoso',
+          role: UserRole.student,
+          phone: '08123456789',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chat dengan Guru BK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masuk Chat'), findsOneWidget);
+    expect(find.text('Pakai kode tiket yang sudah ada'), findsOneWidget);
+    expect(find.text('Kode tiket'), findsOneWidget);
+    expect(find.text('Lanjut'), findsOneWidget);
+    expect(find.text('Mulai chat baru secara anonim'), findsOneWidget);
+    expect(find.text('Mulai Chat Baru'), findsOneWidget);
+    expect(find.text('Lupa kode tiket?'), findsOneWidget);
+  });
+
+  testWidgets('S5 membuka ruang chat S6 dengan kode tiket', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      await buildTestApp(
+        account: const AuthAccount(
+          id: 'u1',
+          email: 'siswa.budi@sma-1.sch.id',
+          fullName: 'Budi Santoso',
+          role: UserRole.student,
+          phone: '08123456789',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chat dengan Guru BK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mulai Chat Baru'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Guru BK'), findsOneWidget);
+    expect(find.text('RA-3M8P-7JQD'), findsOneWidget);
+    expect(find.text('Baru'), findsOneWidget);
+    expect(find.text('Mulai cerita di sini'), findsOneWidget);
+    expect(find.text('Bantuan sekarang'), findsOneWidget);
+    expect(find.text('Tulis pesanmu di sini...'), findsOneWidget);
+  });
+
+  testWidgets('ruang chat S6 menampilkan pesan guru dan siswa', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      await buildTestApp(
+        account: const AuthAccount(
+          id: 'u1',
+          email: 'siswa.budi@sma-1.sch.id',
+          fullName: 'Budi Santoso',
+          role: UserRole.student,
+          phone: '08123456789',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chat dengan Guru BK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mulai Chat Baru'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Aku mau cerita dulu'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aku mau cerita dulu'), findsWidgets);
+    expect(find.text('Mulai cerita di sini'), findsNothing);
   });
 }

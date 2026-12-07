@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/router/app_router.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../shared/widgets/student_bottom_nav.dart';
+import '../widgets/chat_option_card.dart';
+
+/// Halaman "Masuk Chat".
+/// Sumber desain: Figma `13 Prototype Student App` -> `S5 - Masuk Chat` (360 x 800).
+class StudentChatEntryPage extends StatefulWidget {
+  const StudentChatEntryPage({super.key});
+
+  @override
+  State<StudentChatEntryPage> createState() => _StudentChatEntryPageState();
+}
+
+class _StudentChatEntryPageState extends State<StudentChatEntryPage> {
+  final TextEditingController _ticketController = TextEditingController();
+
+  @override
+  void dispose() {
+    _ticketController.dispose();
+    super.dispose();
+  }
+
+  void _showPlaceholder(String title, String message) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+      ),
+      builder: (BuildContext sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.all(AppSpacing.s24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(title, style: AppTextStyles.h2),
+              const SizedBox(height: AppSpacing.s8),
+              Text(
+                message,
+                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: AppSpacing.s24),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    minimumSize: const Size.fromHeight(44),
+                  ),
+                  child: const Text('Tutup'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _openChatRoom(String ticketCode) {
+    context.go(
+      '${AppRoutes.studentChatRoom}?kode=${Uri.encodeComponent(ticketCode)}',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.side,
+            AppSpacing.s16,
+            AppSpacing.side,
+            AppSpacing.s24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _buildHeader(context),
+              const SizedBox(height: AppSpacing.s24),
+              ChatOptionCard(
+                title: 'Pakai kode tiket yang sudah ada',
+                description:
+                    'Masukkan kode yang kamu terima saat membuat laporan.',
+                ticketController: _ticketController,
+                onContinue: () {
+                  final String code = _ticketController.text.trim();
+                  if (code.isEmpty) {
+                    _showPlaceholder(
+                      'Kode tiket belum diisi',
+                      'Masukkan kode tiket yang kamu terima, lalu tekan Lanjut.',
+                    );
+                    return;
+                  }
+                  _openChatRoom(code);
+                },
+              ),
+              const SizedBox(height: AppSpacing.s16),
+              ChatOptionCard(
+                title: 'Mulai chat baru secara anonim',
+                description:
+                    'Sistem membuat kode baru untukmu. Kamu tetap anonim dan '
+                    'tidak perlu mengisi data pribadi.',
+                isSecondary: true,
+                onStartNew: () => _openChatRoom('RA-3M8P-7JQD'),
+              ),
+              const SizedBox(height: AppSpacing.s16),
+              _buildNotice(),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: StudentBottomNav(
+        currentIndex: 2,
+        onSelected: (int index) {
+          if (index == 0) {
+            context.go(AppRoutes.student);
+          } else if (index == 1) {
+            _showPlaceholder('Laporan Saya', 'Halaman ini sedang dikerjakan.');
+          } else if (index == 3) {
+            _showPlaceholder('Profil Saya', 'Halaman ini sedang dikerjakan.');
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        InkWell(
+          onTap: () => context.go(AppRoutes.student),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F3F6),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
+            child: const Icon(
+              Icons.chevron_left_rounded,
+              color: AppColors.text,
+              size: 26,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.s12),
+        Text('Masuk Chat', style: AppTextStyles.h2),
+      ],
+    );
+  }
+
+  Widget _buildNotice() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF1F9),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Lupa kode tiket?',
+            style: AppTextStyles.h3.copyWith(color: AppColors.text),
+          ),
+          const SizedBox(height: AppSpacing.s4),
+          Text(
+            'Kode lama tidak bisa ditemukan lagi. Memulai chat baru aman dan '
+            'tetap anonim.',
+            style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}

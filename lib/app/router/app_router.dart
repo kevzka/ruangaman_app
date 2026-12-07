@@ -6,6 +6,8 @@ import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/register_page.dart';
 import '../../features/auth/presentation/pages/role_selection_page.dart';
 import '../../features/auth/presentation/state/auth_controller.dart';
+import '../../features/student/presentation/pages/student_chat_entry_page.dart';
+import '../../features/student/presentation/pages/student_chat_room_page.dart';
 import '../../features/student/presentation/pages/student_home_page.dart';
 import '../../features/teacher/presentation/pages/teacher_home_page.dart';
 
@@ -18,6 +20,8 @@ class AppRoutes {
   static const String register = '/register';
   static const String student = '/student';
   static const String teacher = '/teacher';
+  static const String studentChat = '/student/chat';
+  static const String studentChatRoom = '/student/chat/room';
 }
 
 /// Halaman tujuan sesuai peran akun yang sedang login.
@@ -50,24 +54,21 @@ GoRouter buildAppRouter(AuthController controller) {
     routes: <RouteBase>[
       GoRoute(
         path: AppRoutes.role,
-        builder: (BuildContext context, GoRouterState state) => const RoleSelectionPage(),
+        builder: (BuildContext context, GoRouterState state) =>
+            const RoleSelectionPage(),
       ),
       GoRoute(
         path: AppRoutes.login,
         builder: (BuildContext context, GoRouterState state) {
           final String? role = state.uri.queryParameters['role'];
-          return LoginPage(
-            role: UserRole.fromValue(role),
-          );
+          return LoginPage(role: UserRole.fromValue(role));
         },
       ),
       GoRoute(
         path: AppRoutes.register,
         builder: (BuildContext context, GoRouterState state) {
           final String? role = state.uri.queryParameters['role'];
-          return RegisterPage(
-            role: UserRole.fromValue(role),
-          );
+          return RegisterPage(role: UserRole.fromValue(role));
         },
       ),
       GoRoute(
@@ -78,6 +79,18 @@ GoRouter buildAppRouter(AuthController controller) {
             name: account?.fullName,
             phone: account?.phone,
           );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.studentChat,
+        builder: (BuildContext context, GoRouterState state) =>
+            const StudentChatEntryPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.studentChatRoom,
+        builder: (BuildContext context, GoRouterState state) {
+          final String? code = state.uri.queryParameters['kode'];
+          return StudentChatRoomPage(ticketCode: code ?? 'RA-7K4Q-92XM');
         },
       ),
       GoRoute(
