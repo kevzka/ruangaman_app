@@ -7,28 +7,96 @@ import '../../domain/repositories/report_repository.dart';
 
 /// Controller satu percakapan laporan (ruang chat siswa S6).
 ///
+/// Dua mode:
+/// - **Mode lanjutan**: laporan sudah ada, dibuka lewat kode tiket
+///   (`findByTicketCode`) atau id laporan.
+/// - **Mode chat baru**: siswa baru masuk ke ruang chat tanpa memilih
+///   formulir. Laporan baru dibuat di database pada saat pesan pertama
+///   dikirim.
+///
+/// Kebijakan privasi: seluruh laporan siswa dibuat **anonim**
+/// (`is_student_anonymous = true`). Ini keputusan produk dan tidak dapat
+/// diubah dari UI.
+///
 /// Sumber data:
 /// - Laporan & pesan dibaca lewat view bermasking (`reports_masked`,
 ///   `report_messages_masked`).
 /// - Perubahan data diperbarui otomatis oleh Supabase Realtime.
+///
+/// Pengiriman memakai **optimistic UI**: pesan langsung tampil di layar dengan
+/// ikon loading, lalu ikonnya berubah menjadi *single check* setelah server
+/// mengonfirmasi pesan tersimpan. Bila gagal, ikon berubah menjadi tanda
+/// gagal dan pesan tetap terlihat agar siswa tidak kehilangan isi cerita.
 class ChatRoomController extends ChangeNotifier {
   ChatRoomController(this._repository);
 
   final ReportRepository _repository;
 
   Report? _report;
+
+  /// Pesan yang sudah dikonfirmasi server (dibaca dari view bermasking).
   List<ReportMessage> _messages = <ReportMessage>[];
+
+  /// Pesan yang sedang dikirim / gagal dikirim (belum ada di server).
+  List<ReportMessage> _pendingMessages = <ReportMessage>[];
+
   bool _isLoading = false;
   bool _isSending = false;
   String? _errorMessage;
 
+  /// True bila ruang chat ini adalah chat baru (laporan belum dibuat).
+  bool _isNewChat = false;
+
+  /// Semua laporan siswa selalu dibuat anonim.
+  static const bool isAnonymous = true;
+
+  /// Kategori default untuk laporan yang dibuat otomatis.
+  static const ReportCategory category = ReportCategory.perundungan;
+
   StreamSubscription<List<ReportMessage>>? _subscription;
 
   Report? get report => _report;
-  List<ReportMessage> get messages => _messages;
+
+  /// Daftar pesan gabungan: pesan server + pesan yang masih diproses.
+  List<ReportMessage> get messages {
+    if (_pendingMessages.isEmpty) return _messages;
+
+    final List<ReportMessage> visiblePending = _pendingMessages
+        .where((ReportMessage pending) {
+          final bool alreadyInMessages = _messages.any(
+            (ReportMessage msg) =>
+                msg.id == pending.id ||
+                (msg.content == pending.content &&
+                    msg.senderRole == pending.senderRole &&
+                    msg.createdAt
+                            .difference(pending.createdAt)
+                            .inSeconds
+                            .abs() <=
+                        10),
+          );
+          return !alreadyInMessages;
+        })
+        .toList(growable: false);
+
+    if (visiblePending.isEmpty) return _messages;
+
+    return <ReportMessage>[..._messages, ...visiblePending];
+  }
+
   bool get isLoading => _isLoading;
-  bool get isSending => _isSending;
+
+  /// True bila masih ada pesan yang belum terkonfirmasi server.
+  bool get isSending =>
+      _isSending ||
+      _pendingMessages.any(
+        (ReportMessage item) => item.deliveryStatus.isSending,
+      );
+
   String? get errorMessage => _errorMessage;
+  bool get isNewChat => _isNewChat && _report == null;
+
+  /// Kode tiket yang dibuat server setelah laporan pertama dibuat.
+  String? get ticketCode => _report?.ticketCode;
 
   /// Memuat percakapan berdasarkan kode tiket yang dipakai siswa.
   ///
@@ -37,7 +105,16 @@ class ChatRoomController extends ChangeNotifier {
   Future<bool> start({
     required String ticketCode,
     String? reportId,
+    bool isNewChat = false,
   }) async {
+    _isNewChat = isNewChat;
+    if (isNewChat) {
+      _isLoading = false;
+      _errorMessage = null;
+      notifyListeners();
+      return true;
+    }
+
     _isLoading = true;
     notifyListeners();
 
@@ -67,46 +144,156 @@ class ChatRoomController extends ChangeNotifier {
     _isLoading = false;
     notifyListeners();
 
-    _subscription ??= _repository.watchMessages(_report!.id).listen(
-      (List<ReportMessage> data) {
-        _messages = data;
-        notifyListeners();
-      },
-      onError: (Object _) {
-        // Kegagalan realtime tidak mematikan data terakhir yang tampil.
-      },
-    );
+    _subscribe(_report!.id);
     return true;
   }
 
   /// Mengirim pesan siswa ke percakapan.
+  ///
+  /// Alur:
+  /// 1. Pesan langsung ditambahkan ke tampilan dengan status `sending`
+  ///    (ikon loading) — tanpa menunggu server.
+  /// 2. Pada mode chat baru, laporan dibuat lebih dulu (lewat RPC
+  ///    `create_report`) memakai pesan pertama sebagai isi cerita, lalu pesan
+  ///    dikirim ke thread yang baru dibuat. Laporan selalu dibuat anonim.
+  /// 3. Setelah server mengonfirmasi, ikon berubah menjadi *single check*.
+  ///    Bila gagal, ikon berubah menjadi tanda gagal.
   Future<bool> send(String text) async {
     final String content = text.trim();
-    if (content.isEmpty || _report == null || _isSending) {
+    if (content.isEmpty) {
       return false;
     }
+
+    final String localId =
+        'local-${DateTime.now().microsecondsSinceEpoch.toString()}';
+    final ReportMessage optimistic = ReportMessage(
+      id: localId,
+      localId: localId,
+      reportId: _report?.id ?? '',
+      content: content,
+      senderRole: ReportSenderRole.siswa,
+      senderName: kAnonymousStudentLabelId,
+      createdAt: DateTime.now(),
+      deliveryStatus: MessageDeliveryStatus.sending,
+    );
+    _pendingMessages = <ReportMessage>[..._pendingMessages, optimistic];
     _isSending = true;
+    _errorMessage = null;
     notifyListeners();
+
+    if (_report == null) {
+      final ReportResult<Report> created = await _repository.createReport(
+        title: _buildTitle(content),
+        description: content,
+        category: category,
+        isAnonymous: isAnonymous,
+      );
+      if (!created.isSuccess) {
+        _markFailed(localId);
+        _isSending = false;
+        _errorMessage = created.errorMessage;
+        notifyListeners();
+        return false;
+      }
+      _report = created.data;
+      _isNewChat = false;
+      _pendingMessages = _pendingMessages
+          .map(
+            (ReportMessage item) => item.localId == localId
+                ? item.copyWith(reportId: _report!.id)
+                : item,
+          )
+          .toList(growable: false);
+      _subscribe(_report!.id);
+    }
 
     final ReportResult<ReportMessage> result = await _repository.sendMessage(
       reportId: _report!.id,
       content: content,
     );
 
-    _isSending = false;
     if (!result.isSuccess) {
+      _markFailed(localId);
+      _isSending = false;
       _errorMessage = result.errorMessage;
       notifyListeners();
       return false;
     }
 
-    _errorMessage = null;
     final ReportMessage message = result.data!;
+    _pendingMessages = _pendingMessages
+        .where((ReportMessage item) => item.localId != localId)
+        .toList(growable: false);
     if (!_messages.any((ReportMessage item) => item.id == message.id)) {
       _messages = <ReportMessage>[..._messages, message];
     }
+    _isSending = false;
+    _errorMessage = null;
     notifyListeners();
     return true;
+  }
+
+  /// Menandai pesan lokal sebagai gagal terkirim (ikon tanda gagal).
+  void _markFailed(String localId) {
+    _pendingMessages = _pendingMessages
+        .map(
+          (ReportMessage item) => item.localId == localId
+              ? item.copyWith(deliveryStatus: MessageDeliveryStatus.failed)
+              : item,
+        )
+        .toList(growable: false);
+  }
+
+  /// Judul laporan otomatis: ringkasan pesan pertama siswa.
+  String _buildTitle(String firstMessage) {
+    String summary = firstMessage.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (summary.length > 60) {
+      summary = '${summary.substring(0, 57)}...';
+    }
+    return summary.isEmpty ? 'Laporan baru' : summary;
+  }
+
+  void _subscribe(String reportId) {
+    _subscription ??= _repository
+        .watchMessages(reportId)
+        .listen(
+          (List<ReportMessage> data) {
+            _applyRealtime(data);
+          },
+          onError: (Object _) {
+            // Kegagalan realtime tidak mematikan data terakhir yang tampil.
+          },
+        );
+  }
+
+  /// Menyinkronkan data realtime dengan daftar pesan lokal.
+  ///
+  /// Realtime hanya menampilkan pesan dari server, sehingga pesan optimistic
+  /// yang sudah terkonfirmasi harus dilepas (ikonnya berubah menjadi single
+  /// check) tanpa menggandakan isi pesan.
+  void _applyRealtime(List<ReportMessage> data) {
+    final List<ReportMessage> incoming = data;
+    final List<ReportMessage> stillPending = <ReportMessage>[];
+
+    for (final ReportMessage pending in _pendingMessages) {
+      if (pending.deliveryStatus.isSending) {
+        final bool alreadyOnServer = incoming.any(
+          (ReportMessage item) =>
+              item.content == pending.content &&
+              item.createdAt.difference(pending.createdAt).inSeconds.abs() <=
+                  120,
+        );
+        if (alreadyOnServer) {
+          // Pesan sudah ada di server: cukup tunggu konfirmasi RPC.
+          continue;
+        }
+      }
+      stillPending.add(pending);
+    }
+
+    _pendingMessages = stillPending;
+    _messages = incoming;
+    notifyListeners();
   }
 
   @override

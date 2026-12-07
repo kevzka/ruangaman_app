@@ -16,17 +16,34 @@ import '../widgets/chat_room_header.dart';
 /// Sumber desain: Figma `13 Prototype Student App` -> `S6 CHAT - Ruang Chat
 /// (Chat Baru)`, `S6 NEW`, `S6 SENT`, `S6 PROC` (360 x 800).
 ///
-/// Data diambil dari database (view bermasking `reports_masked` &
+/// Dua mode:
+///
+/// - **Lanjutan** (ada kode tiket): memuat laporan & pesan dari database.
+/// - **Chat baru**: siswa langsung masuk ke ruang chat tanpa formulir.
+///   Laporan dibuat di database pada saat pesan pertama dikirim.
+///
+/// Privasi: seluruh pesan siswa selalu dikirim secara **anonim**
+/// (`is_student_anonymous = true`); tidak ada pilihan lain di UI.
+///
+/// Data dibaca dari view bermasking (`reports_masked` &
 /// `report_messages_masked`) dan diperbarui realtime lewat Supabase.
+///
+/// Pengiriman memakai **optimistic UI**: pesan langsung tampil dengan ikon
+/// loading di sudut bawah kiri gelembung, lalu ikon berubah menjadi *single
+/// check* setelah server mengonfirmasi.
 class StudentChatRoomPage extends StatefulWidget {
   const StudentChatRoomPage({
     super.key,
     this.ticketCode = 'RA-7K4Q-92XM',
     this.reportId,
+    this.isNewChat = false,
   });
 
   final String ticketCode;
   final String? reportId;
+
+  /// True bila ruang chat dibuka lewat tombol "Mulai Chat Baru".
+  final bool isNewChat;
 
   @override
   State<StudentChatRoomPage> createState() => _StudentChatRoomPageState();
@@ -34,6 +51,7 @@ class StudentChatRoomPage extends StatefulWidget {
 
 class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
   final TextEditingController _composerController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   late final ChatRoomController _controller;
 
   @override
@@ -45,12 +63,27 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
       _controller.start(
         ticketCode: widget.ticketCode,
         reportId: widget.reportId,
+        isNewChat: widget.isNewChat,
       );
     });
   }
 
   void _onControllerChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _scrollToBottom();
+  }
+
+  /// Menggulir ke pesan terbaru saat daftar berubah.
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   @override
@@ -58,18 +91,19 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     _composerController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _sendMessage(String text) async {
     final String value = text.trim();
     if (value.isEmpty) return;
+    // Pesan langsung tampil (optimistic) dan input dikosongkan seketika;
+    // konfirmasi server arrive melalui ikon single check.
+    _composerController.clear();
     final bool sent = await _controller.send(value);
     if (!mounted) return;
-    if (sent) {
-      _composerController.clear();
-      return;
-    }
+    if (sent) return;
     final String? error = _controller.errorMessage;
     if (error != null) {
       _showError(error);
@@ -125,7 +159,8 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
       body: Column(
         children: <Widget>[
           ChatRoomHeader(
-            ticketCode: report?.ticketCode ?? widget.ticketCode,
+            ticketCode: report?.ticketCode ??
+                (widget.isNewChat ? 'Laporan baru' : widget.ticketCode),
             status: status,
             onBack: () => context.go(AppRoutes.studentChat),
           ),
@@ -146,7 +181,7 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (report == null) {
+    if (report == null && !_controller.isNewChat) {
       return _buildNotFound();
     }
 
@@ -155,7 +190,11 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
       return const _ChatEmptyState();
     }
 
+    print('messages: ${messages.length}'); // Debugging: jumlah pesan
+    print(messages.map((m) => m.content).toList()); // Debugging: isi pesan
+
     return ListView(
+      controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.s16,
         AppSpacing.s8,
@@ -168,6 +207,9 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
             text: message.content,
             isFromTeacher: message.isFromTeacher,
             senderName: message.displaySenderName,
+            deliveryStatus: message.isFromTeacher
+                ? null
+                : message.deliveryStatus,
           ),
       ],
     );
@@ -177,7 +219,7 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.s24),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           const Icon(
             Icons.search_off_rounded,
@@ -232,12 +274,7 @@ class _ChatEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.s24,
-        AppSpacing.s32,
-        AppSpacing.s24,
-        AppSpacing.s24,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.s24),
       child: Column(
         children: <Widget>[
           Container(
@@ -269,7 +306,7 @@ class _ChatEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.s16),
           Text(
-            'Percakapan ini rahasia. Kamu menggunakan mode anonim.',
+            'Percakapan ini rahasia. Nama kamu tidak akan terlihat oleh guru.',
             textAlign: TextAlign.center,
             style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
           ),

@@ -286,7 +286,7 @@ void main() {
     expect(find.text('Lupa kode tiket?'), findsOneWidget);
   });
 
-  testWidgets('S5 membuka formulir laporan baru saat tombol mulai chat baru ditekan', (
+  testWidgets('S5 membuka ruang chat baru tanpa bottom sheet formulir', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(await buildTestApp(account: studentBudi));
@@ -297,13 +297,20 @@ void main() {
     await tester.tap(find.text('Mulai Chat Baru'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Mulai laporan baru'), findsOneWidget);
-    expect(find.text('Judul kejadian'), findsOneWidget);
-    expect(find.text('Kirim secara anonim'), findsOneWidget);
-    expect(find.text('Buat laporan'), findsOneWidget);
+    // Formulir bottom sheet sudah dihapus.
+    expect(find.text('Mulai laporan baru'), findsNothing);
+    expect(find.text('Buat laporan'), findsNothing);
+
+    // Langsung masuk ke ruang chat tanpa panel setup.
+    expect(find.text('Mulai cerita di sini'), findsOneWidget);
+    expect(find.text('Tulis pesanmu di sini...'), findsOneWidget);
+
+    // Panel inline (topik, kategori, toggle anonim) sudah dihapus.
+    expect(find.text('Topik (opsional)'), findsNothing);
+    expect(find.text('Kirim secara anonim'), findsNothing);
   });
 
-  testWidgets('S5 membuat laporan lewat database lalu menampilkan kode tiket', (
+  testWidgets('ruang chat baru membuat laporan di database saat pesan pertama dikirim', (
     WidgetTester tester,
   ) async {
     final FakeReportRepository reportRepository = FakeReportRepository(
@@ -322,17 +329,14 @@ void main() {
     await tester.tap(find.text('Mulai Chat Baru'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Contoh: Diganggu teman sekelas'),
-      'Diganggu teman sekelas',
-    );
-    await tester.ensureVisible(find.text('Buat laporan'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Buat laporan'));
+    await tester.tap(find.text('Aku mau cerita dulu'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Laporan berhasil dibuat'), findsOneWidget);
+    expect(reportRepository.createdReportTitle, 'Aku mau cerita dulu');
+    expect(reportRepository.lastMessageContent, 'Aku mau cerita dulu');
     expect(find.text('RA-ABCD-1234'), findsOneWidget);
+    // Panel inline disembunyikan setelah laporan terbentuk.
+    expect(find.text('Topik (opsional)'), findsNothing);
   });
 
   testWidgets('S5 memvalidasi kode tiket ke database sebelum membuka ruang chat', (

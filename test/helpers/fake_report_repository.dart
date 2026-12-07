@@ -8,6 +8,8 @@ class FakeReportRepository implements ReportRepository {
     this.messageList = const <ReportMessage>[],
     this.createdReport,
     this.failOnFind = false,
+    this.sendDelay = Duration.zero,
+    this.failOnSend = false,
   });
 
   final List<Report> reports;
@@ -19,8 +21,17 @@ class FakeReportRepository implements ReportRepository {
   /// Bila true, `findByTicketCode` selalu gagal.
   final bool failOnFind;
 
+  /// Jeda artificial sebelum pesan dianggap terkirim ke server.
+  final Duration sendDelay;
+
+  /// Bila true, `sendMessage` selalu gagal.
+  final bool failOnSend;
+
   String? lastTicketCode;
   String? lastMessageContent;
+
+  /// Judul laporan terakhir yang dibuat lewat `createReport`.
+  String? createdReportTitle;
 
   @override
   Future<ReportResult<Report>> createReport({
@@ -29,6 +40,7 @@ class FakeReportRepository implements ReportRepository {
     ReportCategory category = ReportCategory.lainnya,
     bool isAnonymous = true,
   }) async {
+    createdReportTitle = title;
     if (createdReport == null) {
       return const ReportResult<Report>.failure('Laporan gagal dibuat.');
     }
@@ -79,6 +91,12 @@ class FakeReportRepository implements ReportRepository {
     required String reportId,
     required String content,
   }) async {
+    if (sendDelay > Duration.zero) {
+      await Future<void>.delayed(sendDelay);
+    }
+    if (failOnSend) {
+      return const ReportResult<ReportMessage>.failure('Pesan gagal dikirim.');
+    }
     lastMessageContent = content;
     final ReportMessage message = ReportMessage(
       id: 'm-${content.length}',

@@ -4,6 +4,10 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 
 /// Kolom input pesan + tombol kirim (Figma: `CTA - Kirim pesan`).
+///
+/// Catatan: input **tidak** dikunci saat ada pesan yang sedang dikirim,
+/// karena pengiriman memakai optimistic UI — pesan langsung tampil dan
+/// siswa boleh melanjutkan mengetik pesan berikutnya.
 class ChatComposerBar extends StatefulWidget {
   const ChatComposerBar({
     super.key,
@@ -15,7 +19,7 @@ class ChatComposerBar extends StatefulWidget {
   final TextEditingController controller;
   final VoidCallback onSend;
 
-  /// True saat pesan sedang dikirim ke server.
+  /// True saat ada pesan yang masih dikirim ke server.
   final bool isSending;
 
   @override
@@ -71,7 +75,6 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                 controller: widget.controller,
                 minLines: 1,
                 maxLines: 4,
-                enabled: !widget.isSending,
                 style: AppTextStyles.body,
                 decoration: InputDecoration(
                   isDense: true,
@@ -88,7 +91,7 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
           ),
           const SizedBox(width: AppSpacing.s12),
           InkWell(
-            onTap: widget.isSending ? null : widget.onSend,
+            onTap: widget.onSend,
             borderRadius: BorderRadius.circular(AppRadius.pill),
             child: Container(
               width: 44,
@@ -98,22 +101,13 @@ class _ChatComposerBarState extends State<ChatComposerBar> {
                 color: Color(0xFF3E6A99),
                 shape: BoxShape.circle,
               ),
-              child: widget.isSending
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.white,
-                      ),
-                    )
-                  : Icon(
-                      _hasText
-                          ? Icons.arrow_upward_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.white,
-                      size: 22,
-                    ),
+              child: Icon(
+                _hasText
+                    ? Icons.arrow_upward_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                color: AppColors.white,
+                size: 22,
+              ),
             ),
           ),
         ],

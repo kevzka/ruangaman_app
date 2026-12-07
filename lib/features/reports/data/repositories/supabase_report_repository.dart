@@ -13,6 +13,14 @@ import '../../domain/repositories/report_repository.dart';
 ///   tidak pernah terkirim ke perangkat saat mode anonim aktif.
 /// - Guru tidak boleh insert langsung ke `report_messages` (ditolak trigger);
 ///   ia memakai RPC `teacher_reply_and_claim` yang aman terhadap balapan.
+///
+/// Catatan teknis penting:
+/// - Tabel `report_messages` **tidak** memiliki kolom `sender_name` dan
+///   `sender_role`; kedua kolom itu hanya ada di view
+///   `report_messages_masked`. Karena itu operasi insert TIDAK boleh memakai
+///   `.select()` pada tabel — hasilnya `column does not exist` dari
+///   PostgreSQL. Pola yang dipakai: insert ke tabel, lalu baca hasilnya
+///   kembali melalui view bermasking.
 class SupabaseReportRepository implements ReportRepository {
   SupabaseReportRepository({SupabaseClient? client}) : _client = client;
 
@@ -166,16 +174,22 @@ class SupabaseReportRepository implements ReportRepository {
     required String content,
   }) async {
     try {
-      final Map<String, dynamic> row = await client
-          .from('report_messages')
-          .insert(<String, dynamic>{
-            'report_id': reportId,
-            'sender_id': client.auth.currentUser?.id,
-            'content': content.trim(),
-          })
-          .select(_messageColumns)
-          .single();
-      return ReportResult<ReportMessage>.success(ReportMessage.fromRow(row));
+      // Insert tanpa `.select()`: kolom `sender_name`/`sender_role` hanya ada
+      // di view, bukan di tabel. Hasil insert dibaca ulang lewat view.
+      await client.from('report_messages').insert(<String, dynamic>{
+        'report_id': reportId,
+        'sender_id': client.auth.currentUser?.id,
+        'content': content.trim(),
+      });
+
+      final ReportResult<ReportMessage> latest = await _latestMessage(reportId);
+      if (latest.isSuccess) {
+        return latest;
+      }
+      // Pesan tetap terkirim; hanya data tampilan yang gagal dimuat.
+      return const ReportResult<ReportMessage>.failure(
+        'Pesan terkirim, tetapi gagal dimuat ulang.',
+      );
     } on PostgrestException catch (error) {
       return ReportResult<ReportMessage>.failure(_readableError(error.message));
     } catch (_) {
@@ -192,7 +206,7 @@ class SupabaseReportRepository implements ReportRepository {
     required bool isAnonymous,
   }) async {
     try {
-      final Map<String, dynamic> row = await client.rpc(
+      await client.rpc(
         'teacher_reply_and_claim',
         params: <String, dynamic>{
           'p_report_id': reportId,
@@ -200,7 +214,15 @@ class SupabaseReportRepository implements ReportRepository {
           'p_anonymous': isAnonymous,
         },
       );
-      return ReportResult<ReportMessage>.success(ReportMessage.fromRow(row));
+      // RPC mengembalikan baris tabel (tanpa kolom view), jadi hasilnya dibaca
+      // ulang lewat view bermasking agar nama & peran pengirim benar.
+      final ReportResult<ReportMessage> latest = await _latestMessage(reportId);
+      if (latest.isSuccess) {
+        return latest;
+      }
+      return const ReportResult<ReportMessage>.failure(
+        'Balasan terkirim, tetapi gagal dimuat ulang.',
+      );
     } on PostgrestException catch (error) {
       return ReportResult<ReportMessage>.failure(_readableError(error.message));
     } catch (_) {
@@ -208,6 +230,20 @@ class SupabaseReportRepository implements ReportRepository {
         'Balasan gagal dikirim. Coba lagi.',
       );
     }
+  }
+
+  /// Membaca pesan terakhir pada sebuah thread lewat view bermasking.
+  Future<ReportResult<ReportMessage>> _latestMessage(String reportId) async {
+    final List<Map<String, dynamic>> rows = await client
+        .from(_messagesView)
+        .select(_messageColumns)
+        .eq('report_id', reportId)
+        .order('created_at', ascending: false)
+        .limit(1);
+    if (rows.isEmpty) {
+      return const ReportResult<ReportMessage>.failure('Pesan tidak ditemukan.');
+    }
+    return ReportResult<ReportMessage>.success(ReportMessage.fromRow(rows.first));
   }
 
   @override
@@ -307,6 +343,11 @@ class SupabaseReportRepository implements ReportRepository {
     final String lower = message.toLowerCase();
     if (lower.contains('another teacher already claimed')) {
       return 'Another teacher already claimed this report';
+    }
+    if (lower.contains('column') &&
+        lower.contains('does not exist') &&
+        lower.contains('sender_')) {
+      return 'Pesan gagal dikirim. Coba lagi.';
     }
     if (lower.contains('kode tiket tidak ditemukan')) {
       return 'Kode tiket tidak ditemukan.';

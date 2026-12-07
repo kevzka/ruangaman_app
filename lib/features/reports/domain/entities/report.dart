@@ -91,6 +91,24 @@ enum ReportCategory {
   }
 }
 
+/// Status pengiriman satu pesan pada tampilan chat.
+///
+/// Dipakai untuk optimistic UI: pesan tampil seketika saat dikirim, lalu
+/// ikon status berubah dari spinner menjadi single check setelah server
+/// mengonfirmasi.
+enum MessageDeliveryStatus {
+  /// Pesan sedang dikirim ke server (menampilkan loading).
+  sending,
+
+  /// Pesan sudah tersimpan di server (menampilkan single check).
+  sent,
+
+  /// Pesan gagal dikirim (menampilkan ikon gagal).
+  failed;
+
+  bool get isSending => this == MessageDeliveryStatus.sending;
+}
+
 /// Entitas laporan yang sudah dimasking oleh view `reports_masked`.
 class Report {
   const Report({
@@ -179,6 +197,8 @@ class ReportMessage {
     required this.createdAt,
     this.senderName,
     this.isTeacherAnonymous = false,
+    this.deliveryStatus = MessageDeliveryStatus.sent,
+    this.localId,
   });
 
   final String id;
@@ -192,10 +212,38 @@ class ReportMessage {
 
   final bool isTeacherAnonymous;
 
+  /// Status pengiriman untuk tampilan optimistic UI.
+  final MessageDeliveryStatus deliveryStatus;
+
+  /// Id lokal sementara untuk pesan yang belum terkonfirmasi server.
+  /// Null untuk pesan yang berasal dari server.
+  final String? localId;
+
   bool get isFromTeacher => senderRole == ReportSenderRole.guru;
 
   /// Nama pengirim siap tampil (Bahasa Indonesia).
   String get displaySenderName => localizeAnonymousLabel(senderName);
+
+  /// Salinan pesan dengan status pengiriman baru.
+  ReportMessage copyWith({
+    String? id,
+    String? reportId,
+    MessageDeliveryStatus? deliveryStatus,
+    String? localId,
+    DateTime? createdAt,
+  }) {
+    return ReportMessage(
+      id: id ?? this.id,
+      reportId: reportId ?? this.reportId,
+      content: content,
+      senderRole: senderRole,
+      createdAt: createdAt ?? this.createdAt,
+      senderName: senderName,
+      isTeacherAnonymous: isTeacherAnonymous,
+      deliveryStatus: deliveryStatus ?? this.deliveryStatus,
+      localId: localId ?? this.localId,
+    );
+  }
 
   factory ReportMessage.fromRow(Map<String, dynamic> row) {
     return ReportMessage(
@@ -207,6 +255,7 @@ class ReportMessage {
           DateTime.tryParse('${row['created_at'] ?? ''}') ?? DateTime.now(),
       senderName: row['sender_name'] as String?,
       isTeacherAnonymous: row['is_teacher_anonymous'] == true,
+      deliveryStatus: MessageDeliveryStatus.sent,
     );
   }
 }

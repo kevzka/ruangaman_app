@@ -2,10 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../reports/domain/entities/report.dart';
 
 /// Gelembung pesan pada ruang chat siswa.
 ///
 /// Sumber data: `report_messages_masked` (identitas sudah dimasking DB).
+///
+/// Untuk pesan siswa, gelembung menampilkan **indikator pengiriman** di
+/// sudut bawah kiri:
+/// - `sending` → spinner kecil (pesan sedang dikirim),
+/// - `sent` → ikon *single check* (pesan sudah tersimpan di server),
+/// - `failed` → ikon tanda silang (pesan gagal dikirim).
 class ChatMessageBubble extends StatelessWidget {
   const ChatMessageBubble({
     super.key,
@@ -13,6 +20,7 @@ class ChatMessageBubble extends StatelessWidget {
     required this.isFromTeacher,
     this.senderName,
     this.isSystem = false,
+    this.deliveryStatus,
   });
 
   final String text;
@@ -25,6 +33,9 @@ class ChatMessageBubble extends StatelessWidget {
 
   /// Pesan sistem (contoh: perubahan status laporan) ditampilkan di tengah.
   final bool isSystem;
+
+  /// Status pengiriman pesan (hanya untuk pesan siswa).
+  final MessageDeliveryStatus? deliveryStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -72,9 +83,59 @@ class ChatMessageBubble extends StatelessWidget {
               const SizedBox(height: AppSpacing.s4),
             ],
             Text(text, style: AppTextStyles.body),
+            if (!isFromTeacher && deliveryStatus != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.s4),
+              Align(
+                alignment: Alignment.bottomRight,
+                child: _DeliveryIndicator(status: deliveryStatus!),
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+}
+
+/// Ikon status pengiriman di sudut bawah kiri gelembung pesan.
+class _DeliveryIndicator extends StatelessWidget {
+  const _DeliveryIndicator({required this.status});
+
+  final MessageDeliveryStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (status) {
+      case MessageDeliveryStatus.sending:
+        return Semantics(
+          label: 'Pesan sedang dikirim',
+          child: const SizedBox(
+            width: 12,
+            height: 12,
+            child: CircularProgressIndicator(
+              strokeWidth: 1.6,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        );
+      case MessageDeliveryStatus.sent:
+        return Semantics(
+          label: 'Pesan terkirim',
+          child: const Icon(
+            Icons.check_rounded,
+            size: 14,
+            color: AppColors.textSecondary,
+          ),
+        );
+      case MessageDeliveryStatus.failed:
+        return Semantics(
+          label: 'Pesan gagal dikirim',
+          child: const Icon(
+            Icons.error_outline_rounded,
+            size: 14,
+            color: Color(0xFFD9534F),
+          ),
+        );
+    }
   }
 }

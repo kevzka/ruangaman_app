@@ -20,24 +20,28 @@ class ChatQuickReplyChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.pill),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.s12,
-          vertical: AppSpacing.s8,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: AppColors.primary),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.small.copyWith(
-            color: AppColors.primary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+  constraints: const BoxConstraints(minHeight: 44),
+  padding: const EdgeInsets.symmetric(
+    horizontal: AppSpacing.s12,
+    vertical: AppSpacing.s8,
+  ),
+  decoration: BoxDecoration(
+    color: AppColors.white,
+    borderRadius: BorderRadius.circular(AppRadius.pill),
+    border: Border.all(color: AppColors.primary),
+  ),
+  child: Center(
+    widthFactor: 1.0, // Membuat lebar mengikuti ukuran child (Text), tidak melar ke parent
+    child: Text(
+      label,
+      textAlign: TextAlign.center,
+      style: AppTextStyles.small.copyWith(
+        color: AppColors.primary,
+        fontWeight: FontWeight.w600,
       ),
+    ),
+  ),
+),
     );
   }
 }

@@ -19,7 +19,7 @@ class AppBottomNav extends StatelessWidget {
     this.items = AppBottomNav.studentItems,
   });
 
-  final int currentIndex;
+  final int? currentIndex;
   final ValueChanged<int> onSelected;
   final List<BottomNavItem> items;
 
@@ -56,7 +56,7 @@ class AppBottomNav extends StatelessWidget {
                 Expanded(
                   child: _BottomNavTile(
                     item: items[i],
-                    selected: i == currentIndex,
+                    selected: currentIndex != null && i == currentIndex,
                     onTap: () => onSelected(i),
                   ),
                 ),

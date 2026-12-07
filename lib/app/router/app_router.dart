@@ -93,9 +93,11 @@ GoRouter buildAppRouter(AuthController controller) {
         builder: (BuildContext context, GoRouterState state) {
           final String? code = state.uri.queryParameters['kode'];
           final String? reportId = state.uri.queryParameters['id'];
+          final bool isNew = state.uri.queryParameters['baru'] == '1';
           return StudentChatRoomPage(
             ticketCode: code ?? 'RA-7K4Q-92XM',
             reportId: reportId,
+            isNewChat: isNew,
           );
         },
       ),
