@@ -27,6 +27,7 @@ class TeacherReportCard extends StatelessWidget {
     required this.timeLabel,
     required this.source,
     required this.status,
+    this.isAnonymous = true,
     this.onTap,
   });
 
@@ -36,6 +37,10 @@ class TeacherReportCard extends StatelessWidget {
   final String timeLabel;
   final String source;
   final TeacherReportStatus status;
+
+  /// True bila pelapor mengirim laporan secara anonim.
+  final bool isAnonymous;
+
   final VoidCallback? onTap;
 
   @override
@@ -85,7 +90,7 @@ class TeacherReportCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.s12),
               Row(
                 children: <Widget>[
-                  const _AnonymousChip(),
+                  _AnonymousChip(isAnonymous: isAnonymous),
                   const SizedBox(width: AppSpacing.s12),
                   Expanded(
                     child: Text(
@@ -132,7 +137,9 @@ class _StatusBadge extends StatelessWidget {
 }
 
 class _AnonymousChip extends StatelessWidget {
-  const _AnonymousChip();
+  const _AnonymousChip({required this.isAnonymous});
+
+  final bool isAnonymous;
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +154,7 @@ class _AnonymousChip extends StatelessWidget {
         border: Border.all(color: TeacherPalette.cardBorder),
       ),
       child: Text(
-        'Anonim',
+        isAnonymous ? 'Anonim' : 'Teridentifikasi',
         style: AppTextStyles.small.copyWith(
           color: AppColors.textSecondary,
           fontWeight: FontWeight.w600,

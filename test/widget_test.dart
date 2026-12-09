@@ -478,18 +478,53 @@ void main() {
   testWidgets('ruang chat guru G6 menampilkan header, status, dan pesan', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(await buildTestApp(account: teacherAndi));
+    final Report report = Report(
+      id: 'r-g6',
+      ticketCode: 'RA-0000-0009',
+      title: 'Laporan r-g6',
+      description: 'Cerita singkat.',
+      category: ReportCategory.perundungan,
+      isStudentAnonymous: true,
+      status: ReportStatus.claimed,
+      createdAt: DateTime.now(),
+      studentName: 'Siswa Anonim',
+    );
+    final FakeReportRepository reportRepository = FakeReportRepository(
+      reports: <Report>[report],
+      messageList: <ReportMessage>[
+        ReportMessage(
+          id: 'm-g6-1',
+          reportId: 'r-g6',
+          content: 'Halo Bu, saya diganggu di kelas kemarin.',
+          senderRole: ReportSenderRole.siswa,
+          createdAt: DateTime.now(),
+          senderName: 'Siswa Anonim',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      await buildTestApp(
+        account: teacherAndi,
+        reportRepository: reportRepository,
+      ),
+    );
     await tester.pumpAndSettle();
 
-    final Finder row = find.text('Terima kasih Bu, boleh saya cerita lagi?');
+    final Finder row = find.text('RA-0000-0009');
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
     await tester.tap(row);
     await tester.pumpAndSettle();
 
-    expect(find.text('Siswa anonim'), findsOneWidget);
+    // Data diambil dari view bermasking, bukan data contoh.
+    expect(find.text('RA-0000-0009'), findsOneWidget);
+    expect(find.text('Siswa Anonim'), findsWidgets);
     expect(find.text('Diproses'), findsOneWidget);
-    expect(find.text('Status laporan diubah menjadi Diproses.'), findsOneWidget);
+    expect(
+      find.text('Halo Bu, saya diganggu di kelas kemarin.'),
+      findsOneWidget,
+    );
     expect(find.text('Terima kasih'), findsOneWidget);
     expect(find.text('Tulis pesanmu di sini...'), findsOneWidget);
   });

@@ -115,7 +115,9 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
       context: context,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) {
         return Padding(
@@ -128,7 +130,9 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
               const SizedBox(height: AppSpacing.s8),
               Text(
                 message,
-                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: AppSpacing.s24),
               SizedBox(
@@ -159,10 +163,18 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
       body: Column(
         children: <Widget>[
           ChatRoomHeader(
-            ticketCode: report?.ticketCode ??
+            ticketCode:
+                report?.ticketCode ??
                 (widget.isNewChat ? 'Laporan baru' : widget.ticketCode),
             status: status,
-            onBack: () => context.go(AppRoutes.studentChat),
+            onBack: () => {
+              if (context.canPop())
+                {context.pop()}
+              else
+                {
+                  context.go(AppRoutes.studentChat), // Arahkan ke halaman utama/beranda
+                },
+            },
           ),
           Expanded(child: _buildBody(report)),
           ChatQuickReplyBar(onSelected: _sendMessage),
@@ -189,9 +201,6 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
     if (messages.isEmpty) {
       return const _ChatEmptyState();
     }
-
-    print('messages: ${messages.length}'); // Debugging: jumlah pesan
-    print(messages.map((m) => m.content).toList()); // Debugging: isi pesan
 
     return ListView(
       controller: _scrollController,

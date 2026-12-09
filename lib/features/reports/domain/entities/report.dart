@@ -124,6 +124,10 @@ class Report {
     this.teacherName,
     this.assignedTeacherId,
     this.lastMessagePreview,
+    this.lastMessageAt,
+    this.updatedAt,
+    this.claimedAt,
+    this.resolvedAt,
   });
 
   final String id;
@@ -144,11 +148,29 @@ class Report {
   final String? assignedTeacherId;
   final String? lastMessagePreview;
 
+  /// Waktu pesan terakhir masuk ke percakapan.
+  final DateTime? lastMessageAt;
+
+  /// Waktu baris laporan terakhir diperbarui.
+  final DateTime? updatedAt;
+
+  /// Waktu laporan diklaim guru.
+  final DateTime? claimedAt;
+
+  /// Waktu laporan diselesaikan.
+  final DateTime? resolvedAt;
+
   /// Nama pelapor siap tampil (Bahasa Indonesia).
   String get displayStudentName => localizeAnonymousLabel(studentName);
 
   /// Nama guru siap tampil (Bahasa Indonesia).
   String get displayTeacherName => localizeAnonymousLabel(teacherName);
+
+  /// True bila guru sudah mengambil alih percakapan.
+  bool get isHandled => status.isHandled;
+
+  /// True bila laporan masih menunggu guru (status open).
+  bool get isOpen => status == ReportStatus.open;
 
   factory Report.fromRow(Map<String, dynamic> row) {
     return Report(
@@ -165,8 +187,42 @@ class Report {
       teacherName: row['teacher_name'] as String?,
       assignedTeacherId: row['assigned_teacher_id'] as String?,
       lastMessagePreview: row['last_message_preview'] as String?,
+      lastMessageAt: DateTime.tryParse('${row['last_message_at'] ?? ''}'),
+      updatedAt: DateTime.tryParse('${row['updated_at'] ?? ''}'),
+      claimedAt: DateTime.tryParse('${row['claimed_at'] ?? ''}'),
+      resolvedAt: DateTime.tryParse('${row['resolved_at'] ?? ''}'),
     );
   }
+}
+
+/// Ringkasan satu percakapan yang sedang ditangani guru.
+///
+/// Dipakai pada blok "Pesan belum dibaca" di Beranda Guru: berisi laporan
+/// terkait, jumlah pesan siswa yang belum dijawab guru, serta cuplikan
+/// pesan terakhir.
+class TeacherThreadSummary {
+  const TeacherThreadSummary({
+    required this.report,
+    required this.unreadCount,
+    this.lastMessageAt,
+    this.lastMessagePreview,
+  });
+
+  /// Laporan yang menjadi thread percakapan.
+  final Report report;
+
+  /// Jumlah pesan dari siswa yang belum dibalas guru.
+  final int unreadCount;
+
+  /// Waktu pesan terakhir pada thread.
+  final DateTime? lastMessageAt;
+
+  /// Cuplikan pesan terakhir pada thread.
+  final String? lastMessagePreview;
+
+  String get ticketCode => report.ticketCode;
+
+  bool get hasUnread => unreadCount > 0;
 }
 
 /// Peran pengirim pesan pada percakapan.
@@ -215,7 +271,7 @@ class ReportMessage {
   /// Status pengiriman untuk tampilan optimistic UI.
   final MessageDeliveryStatus deliveryStatus;
 
-  /// Id lokal sementara untuk pesan yang belum terkonfirmasi server.
+  /// Id lokal sementara untuk pesan yang belum dikonfirmasi server.
   /// Null untuk pesan yang berasal dari server.
   final String? localId;
 

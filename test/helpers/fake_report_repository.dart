@@ -72,6 +72,49 @@ class FakeReportRepository implements ReportRepository {
   }
 
   @override
+  Future<ReportResult<Report>> teacherReportByTicketCode(
+    String ticketCode,
+  ) async {
+    for (final Report report in reports) {
+      if (report.ticketCode == ticketCode) {
+        return ReportResult<Report>.success(report);
+      }
+    }
+    return const ReportResult<Report>.failure(
+      'Laporan tidak ditemukan atau sudah ditangani guru lain.',
+    );
+  }
+
+  @override
+  Future<ReportResult<List<TeacherThreadSummary>>> teacherThreads() async {
+    final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
+    for (final Report report in reports) {
+      if (!report.isHandled) continue;
+      int lastTeacherIndex = -1;
+      for (int i = 0; i < messageList.length; i++) {
+        if (messageList[i].isFromTeacher) lastTeacherIndex = i;
+      }
+      int unread = 0;
+      for (int i = lastTeacherIndex + 1; i < messageList.length; i++) {
+        if (!messageList[i].isFromTeacher) unread++;
+      }
+      summaries.add(
+        TeacherThreadSummary(
+          report: report,
+          unreadCount: unread,
+          lastMessageAt: messageList.isEmpty
+              ? report.lastMessageAt
+              : messageList.last.createdAt,
+          lastMessagePreview: messageList.isEmpty
+              ? report.lastMessagePreview
+              : messageList.last.content,
+        ),
+      );
+    }
+    return ReportResult<List<TeacherThreadSummary>>.success(summaries);
+  }
+
+  @override
   Future<ReportResult<Report>> reportById(String reportId) async {
     for (final Report report in reports) {
       if (report.id == reportId) {
@@ -128,6 +171,10 @@ class FakeReportRepository implements ReportRepository {
 
   @override
   Stream<List<Report>> watchReports() => const Stream<List<Report>>.empty();
+
+  @override
+  Stream<List<TeacherThreadSummary>> watchTeacherThreads() =>
+      const Stream<List<TeacherThreadSummary>>.empty();
 
   @override
   Stream<List<ReportMessage>> watchMessages(String reportId) =>

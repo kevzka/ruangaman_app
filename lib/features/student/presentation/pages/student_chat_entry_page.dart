@@ -165,17 +165,8 @@ class _StudentChatEntryPageState extends State<StudentChatEntryPage> {
           ),
         ),
       ),
-      bottomNavigationBar: AppBottomNav(
+      bottomNavigationBar: const AppBottomNav(
         currentIndex: null, // Tidak ada item yang dipilih di halaman ini
-        onSelected: (int index) {
-          if (index == 0) {
-            context.go(AppRoutes.student);
-          } else if (index == 1) {
-            _showPlaceholder('Laporan Saya', 'Halaman ini sedang dikerjakan.');
-          } else if (index == 3) {
-            _showPlaceholder('Profil Saya', 'Halaman ini sedang dikerjakan.');
-          }
-        },
       ),
     );
   }

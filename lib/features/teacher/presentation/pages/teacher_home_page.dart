@@ -1,21 +1,27 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/di/auth_scope.dart';
+import '../../../../app/di/report_scope.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../features/reports/domain/entities/report.dart';
 import '../../../../shared/widgets/bottom_nav.dart';
+import '../state/teacher_home_controller.dart';
 import '../widgets/teacher_message_row.dart';
 import '../widgets/teacher_report_card.dart';
 import '../widgets/teacher_stat_card.dart';
 
 /// Beranda Guru.
-/// Sumber desain: Figma `antiBully` -> prototype Guru (frame `G2`) -> `G2` (360 x 917).
+/// Sumber desain: Figma `antiBully` -> prototype Guru (frame `G2`) -> `G2`
+/// (360 x 917).
 ///
-/// Catatan: halaman ini masih UI-first. Data statistik, daftar laporan, dan
-/// pesan belum dibaca masih berupa data contoh dan belum tersambung ke
-/// database.
+/// Seluruh isi halaman dibaca dari Supabase:
+/// - Statistik = hitungan laporan berdasarkan status.
+/// - "Perlu ditindaklanjuti" = laporan berstatus `open` (antrean).
+/// - "Pesan belum dibaca" = thread yang sudah diklaim guru ini, dengan
+///   jumlah pesan siswa yang belum dibalas.
 class TeacherHomePage extends StatefulWidget {
   const TeacherHomePage({super.key, this.name, this.phone});
 
@@ -27,49 +33,26 @@ class TeacherHomePage extends StatefulWidget {
 }
 
 class _TeacherHomePageState extends State<TeacherHomePage> {
-  int _tabIndex = 0;
+  late final TeacherHomeController _controller;
 
-  static final List<TeacherReportCard> _dummyReports = <TeacherReportCard>[
-    TeacherReportCard(
-      ticketCode: 'RA-7K4Q-92XM',
-      title: 'Perundungan Verbal',
-      dateLabel: '12 Nov 2025',
-      timeLabel: '09:15',
-      source: 'Kelas 9B',
-      status: TeacherReportStatus.baru,
-    ),
-    TeacherReportCard(
-      ticketCode: 'RA-3M8P-71QD',
-      title: 'Cyberbullying',
-      dateLabel: '12 Nov 2025',
-      timeLabel: '08:02',
-      source: 'Media Sosial',
-      status: TeacherReportStatus.baru,
-    ),
-    TeacherReportCard(
-      ticketCode: 'RA-9XZ4-2BTR',
-      title: 'Perundungan Fisik',
-      dateLabel: '11 Nov 2025',
-      timeLabel: '13:40',
-      source: 'Toilet',
-      status: TeacherReportStatus.diproses,
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _controller = TeacherHomeController(ReportScope.read(context).repository);
+    _controller.addListener(_onChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _controller.start());
+  }
 
-  static final List<TeacherMessageRow> _dummyMessages = <TeacherMessageRow>[
-    TeacherMessageRow(
-      ticketCode: 'RA-7K4Q-92XM',
-      preview: 'Terima kasih Bu, boleh saya cerita lagi?',
-      timeLabel: '09:42',
-      unreadCount: 2,
-    ),
-    TeacherMessageRow(
-      ticketCode: 'RA-5JH2-8LNW',
-      preview: 'Bu, saya tidak tahu harus Tell siapa.',
-      timeLabel: '08:55',
-      unreadCount: 2,
-    ),
-  ];
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onChanged);
+    _controller.dispose();
+    super.dispose();
+  }
 
   Future<void> _signOut() async {
     await AuthScope.read(context).signOut();
@@ -79,7 +62,7 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
 
   void _openChatRoom(String ticketCode) {
     context.push(
-      '${AppRoutes.teacherChatRoom}?kode=$ticketCode',
+      '${AppRoutes.teacherChatRoom}?kode=${Uri.encodeComponent(ticketCode)}',
     );
   }
 
@@ -89,74 +72,178 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
       backgroundColor: AppColors.backgroundMint,
       body: SafeArea(
         bottom: false,
-        child: _tabIndex == 0 ? _buildBeranda() : _buildComingSoon(),
+        child: _buildBeranda(),
       ),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: _tabIndex,
-        onSelected: (int index) => setState(() => _tabIndex = index),
+      bottomNavigationBar: const AppBottomNav(
+        currentIndex: 0,
         items: AppBottomNav.teacherItems,
       ),
     );
   }
 
   Widget _buildBeranda() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.side,
-        AppSpacing.s16,
-        AppSpacing.side,
-        AppSpacing.s24,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _buildGreeting(),
-          const SizedBox(height: AppSpacing.s24),
-          _buildStats(),
-          const SizedBox(height: AppSpacing.s24),
-          Text('Perlu ditindaklanjuti', style: AppTextStyles.h2),
-          const SizedBox(height: AppSpacing.s12),
-          for (final TeacherReportCard report in _dummyReports) ...<Widget>[
-            TeacherReportCard(
-              ticketCode: report.ticketCode,
-              title: report.title,
-              dateLabel: report.dateLabel,
-              timeLabel: report.timeLabel,
-              source: report.source,
-              status: report.status,
-              onTap: () => _openChatRoom(report.ticketCode),
-            ),
+    if (_controller.isLoading &&
+        _controller.queue.isEmpty &&
+        _controller.threads.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_controller.errorMessage != null &&
+        _controller.queue.isEmpty &&
+        _controller.threads.isEmpty) {
+      return _buildErrorState();
+    }
+
+    return RefreshIndicator(
+      onRefresh: _controller.refresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.side,
+          AppSpacing.s16,
+          AppSpacing.side,
+          AppSpacing.s24,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _buildGreeting(),
+            const SizedBox(height: AppSpacing.s24),
+            _buildStats(),
+            const SizedBox(height: AppSpacing.s24),
+            Text('Perlu ditindaklanjuti', style: AppTextStyles.h2),
             const SizedBox(height: AppSpacing.s12),
-          ],
-          const SizedBox(height: AppSpacing.s12),
-          Text('Pesan belum dibaca', style: AppTextStyles.h2),
-          const SizedBox(height: AppSpacing.s12),
-          for (final TeacherMessageRow message in _dummyMessages) ...<Widget>[
-            TeacherMessageRow(
-              ticketCode: message.ticketCode,
-              preview: message.preview,
-              timeLabel: message.timeLabel,
-              unreadCount: message.unreadCount,
-              onTap: () => _openChatRoom(message.ticketCode),
-            ),
+            if (_controller.queue.isEmpty)
+              _buildEmptyQueue()
+            else
+              for (final Report report in _controller.queue) ...<Widget>[
+                TeacherReportCard(
+                  ticketCode: report.ticketCode,
+                  title: report.title.isEmpty
+                      ? report.category.label
+                      : report.title,
+                  dateLabel: _dateLabel(report.createdAt),
+                  timeLabel: _timeLabel(report.createdAt),
+                  source: report.displayStudentName.isEmpty
+                      ? 'Siswa Anonim'
+                      : report.displayStudentName,
+                  status: _reportStatus(report.status),
+                  isAnonymous: report.isStudentAnonymous,
+                  onTap: () => _openChatRoom(report.ticketCode),
+                ),
+                const SizedBox(height: AppSpacing.s12),
+              ],
             const SizedBox(height: AppSpacing.s12),
-          ],
-          const SizedBox(height: AppSpacing.s8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _signOut,
-              icon: const Icon(Icons.logout_rounded, size: 18),
-              label: const Text('Keluar'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.textSecondary,
-                textStyle: AppTextStyles.small.copyWith(
-                  fontWeight: FontWeight.w600,
+            Text('Pesan belum dibaca', style: AppTextStyles.h2),
+            const SizedBox(height: AppSpacing.s12),
+            if (_controller.threads.isEmpty)
+              _buildEmptyMessages()
+            else
+              for (final TeacherThreadSummary thread in _controller.threads)
+                ...<Widget>[
+                  TeacherMessageRow(
+                    ticketCode: thread.ticketCode,
+                    preview: thread.lastMessagePreview ?? thread.report.title,
+                    timeLabel: _timeLabel(
+                      thread.lastMessageAt ?? thread.report.createdAt,
+                    ),
+                    unreadCount: thread.unreadCount,
+                    onTap: () => _openChatRoom(thread.ticketCode),
+                  ),
+                  const SizedBox(height: AppSpacing.s12),
+                ],
+            const SizedBox(height: AppSpacing.s8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _signOut,
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text('Keluar'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondary,
+                  textStyle: AppTextStyles.small.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyQueue() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: const Color(0xFFE6EAF0)),
+      ),
+      child: Text(
+        'Tidak ada laporan baru yang perlu ditindaklanjuti.',
+        style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+      ),
+    );
+  }
+
+  Widget _buildEmptyMessages() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: const Color(0xFFE6EAF0)),
+      ),
+      child: Text(
+        'Belum ada percakapan yang perlu dibalas.',
+        style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.s24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(
+              Icons.cloud_off_rounded,
+              color: AppColors.textSecondary,
+              size: 40,
+            ),
+            const SizedBox(height: AppSpacing.s16),
+            Text('Gagal memuat data', style: AppTextStyles.h2),
+            const SizedBox(height: AppSpacing.s8),
+            Text(
+              _controller.errorMessage ??
+                  'Periksa koneksi internetmu lalu coba lagi.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.s24),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton(
+                onPressed: _controller.refresh,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                  ),
+                ),
+                child: const Text('Coba lagi'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -167,7 +254,7 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.s16),
       decoration: BoxDecoration(
-        color: TeacherPalette.heroBackground,
+        color: const Color(0xFFE8F0F9),
         borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Column(
@@ -186,18 +273,41 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Expanded(
-          child: TeacherStatCard(value: '8', label: 'Laporan Baru'),
+          child: TeacherStatCard(
+            value: '${_controller.newReportCount}',
+            label: 'Laporan Baru',
+          ),
         ),
         const SizedBox(width: AppSpacing.s12),
         Expanded(
-          child: TeacherStatCard(value: '5', label: 'Sedang Diproses'),
+          child: TeacherStatCard(
+            value: '${_controller.inProgressCount}',
+            label: 'Sedang Diproses',
+          ),
         ),
         const SizedBox(width: AppSpacing.s12),
         Expanded(
-          child: TeacherStatCard(value: '12', label: 'Selesai Bulan Ini'),
+          child: TeacherStatCard(
+            value: '${_controller.resolvedThisMonthCount}',
+            label: 'Selesai Bulan Ini',
+          ),
         ),
       ],
     );
+  }
+
+  /// Pemetaan status database ke badge visual prototype.
+  TeacherReportStatus _reportStatus(ReportStatus status) {
+    switch (status) {
+      case ReportStatus.open:
+        return TeacherReportStatus.baru;
+      case ReportStatus.claimed:
+      case ReportStatus.inProgress:
+        return TeacherReportStatus.diproses;
+      case ReportStatus.resolved:
+      case ReportStatus.closed:
+        return TeacherReportStatus.selesai;
+    }
   }
 
   /// Nama sapaan: gelar depan + nama belakang, gelar akademik dibuang.
@@ -245,26 +355,31 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
     return '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]} ${now.year}';
   }
 
-  Widget _buildComingSoon() {
-    const List<String> labels = <String>['Laporan', 'Pesan', 'Profil'];
-    final String label = labels[_tabIndex - 1];
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.s24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(label, style: AppTextStyles.h2),
-            const SizedBox(height: AppSpacing.s8),
-            Text(
-              'Halaman ini sedang dikerjakan. Kembali ke Beranda untuk '
-              'melihat menu utama.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-      ),
-    );
+  /// Label tanggal: "12 Nov 2025".
+  String _dateLabel(DateTime value) {
+    const List<String> months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    final DateTime date = value.toLocal();
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  /// Label waktu: "HH:MM".
+  String _timeLabel(DateTime value) {
+    final DateTime date = value.toLocal();
+    final String hh = date.hour.toString().padLeft(2, '0');
+    final String mm = date.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
   }
 }

@@ -1,0 +1,179 @@
+import 'package:antibully_app/app/di/report_scope.dart';
+import 'package:antibully_app/features/reports/domain/entities/report.dart';
+import 'package:antibully_app/features/teacher/presentation/pages/teacher_home_page.dart';
+import 'package:antibully_app/features/teacher/presentation/state/teacher_home_controller.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/fake_report_repository.dart';
+
+Report buildTeacherReport({
+  required String id,
+  required String ticketCode,
+  ReportStatus status = ReportStatus.open,
+  String? studentName,
+  DateTime? createdAt,
+}) {
+  return Report(
+    id: id,
+    ticketCode: ticketCode,
+    title: 'Laporan $id',
+    description: 'Cerita singkat.',
+    category: ReportCategory.perundungan,
+    isStudentAnonymous: true,
+    status: status,
+    createdAt: createdAt ?? DateTime.now(),
+    studentName: studentName ?? 'Siswa Anonim',
+  );
+}
+
+void main() {
+  testWidgets('menampilkan antrean open dan statistik dari database', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildTeacherReport(id: 'r1', ticketCode: 'RA-0000-0001'),
+        buildTeacherReport(id: 'r2', ticketCode: 'RA-0000-0002'),
+        buildTeacherReport(
+          id: 'r3',
+          ticketCode: 'RA-0000-0003',
+          status: ReportStatus.claimed,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(home: TeacherHomePage(name: 'Andi Prasetyo')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Dua laporan open tampil pada blok "Perlu ditindaklanjuti".
+    expect(find.text('RA-0000-0001'), findsOneWidget);
+    expect(find.text('RA-0000-0002'), findsOneWidget);
+    // Laporan yang sudah diklaim tidak masuk antrean, hanya di thread.
+    expect(find.text('RA-0000-0003'), findsOneWidget);
+
+    // Statistik memakai data nyata: 2 baru, 1 sedang diproses.
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Laporan Baru'), findsOneWidget);
+    expect(find.text('Sedang Diproses'), findsOneWidget);
+  });
+
+  testWidgets('blok pesan belum dibaca memakai thread dari database', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildTeacherReport(
+          id: 'r1',
+          ticketCode: 'RA-0000-0001',
+          status: ReportStatus.claimed,
+        ),
+      ],
+      messageList: <ReportMessage>[
+        ReportMessage(
+          id: 'm1',
+          reportId: 'r1',
+          content: 'Halo Bu, saya diganggu di kelas.',
+          senderRole: ReportSenderRole.siswa,
+          createdAt: DateTime.now(),
+          senderName: 'Siswa Anonim',
+        ),
+        ReportMessage(
+          id: 'm2',
+          reportId: 'r1',
+          content: 'Terima kasih sudah berani bercerita.',
+          senderRole: ReportSenderRole.guru,
+          createdAt: DateTime.now(),
+          senderName: 'Guru Anonim',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(home: TeacherHomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pesan belum dibaca'), findsOneWidget);
+    expect(find.text('RA-0000-0001'), findsOneWidget);
+    expect(find.text('Terima kasih sudah berani bercerita.'), findsOneWidget);
+  });
+
+  test('controller menghitung unread dari pesan siswa setelah balasan guru', () async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildTeacherReport(
+          id: 'r1',
+          ticketCode: 'RA-0000-0001',
+          status: ReportStatus.claimed,
+        ),
+      ],
+      messageList: <ReportMessage>[
+        ReportMessage(
+          id: 'm1',
+          reportId: 'r1',
+          content: 'Pertanyaan pertama',
+          senderRole: ReportSenderRole.siswa,
+          createdAt: DateTime.now(),
+        ),
+        ReportMessage(
+          id: 'm2',
+          reportId: 'r1',
+          content: 'Balasan guru',
+          senderRole: ReportSenderRole.guru,
+          createdAt: DateTime.now(),
+        ),
+        ReportMessage(
+          id: 'm3',
+          reportId: 'r1',
+          content: 'Belum dibalas',
+          senderRole: ReportSenderRole.siswa,
+          createdAt: DateTime.now(),
+        ),
+      ],
+    );
+
+    final TeacherHomeController controller = TeacherHomeController(repository);
+    await controller.start();
+
+    expect(controller.threads.length, 1);
+    expect(controller.threads.first.unreadCount, 1);
+    expect(controller.unreadThreadCount, 1);
+    expect(controller.newReportCount, 0);
+
+    controller.dispose();
+  });
+
+  test('controller membedakan antrean open dari thread yang diklaim', () async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildTeacherReport(id: 'r1', ticketCode: 'RA-0000-0001'),
+        buildTeacherReport(
+          id: 'r2',
+          ticketCode: 'RA-0000-0002',
+          status: ReportStatus.inProgress,
+        ),
+      ],
+    );
+
+    final TeacherHomeController controller = TeacherHomeController(repository);
+    await controller.start();
+
+    expect(controller.queue.length, 1);
+    expect(controller.queue.first.ticketCode, 'RA-0000-0001');
+    expect(controller.inProgressCount, 1);
+    expect(controller.threads.length, 1);
+    expect(controller.threads.first.ticketCode, 'RA-0000-0002');
+
+    controller.dispose();
+  });
+}

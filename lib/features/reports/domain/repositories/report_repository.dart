@@ -34,6 +34,18 @@ abstract class ReportRepository {
   /// Daftar laporan yang terlihat oleh guru (antrean terbuka + klaim sendiri).
   Future<ReportResult<List<Report>>> teacherReports();
 
+  /// Mencari satu thread guru berdasarkan kode tiket.
+  ///
+  /// Batasi oleh RLS: guru hanya menemukan thread yang masih terbuka atau
+  /// yang sudah ia klaim sendiri.
+  Future<ReportResult<Report>> teacherReportByTicketCode(String ticketCode);
+
+  /// Ringkasan percakapan yang sedang ditangani guru.
+  ///
+  /// Mengembalikan thread yang sudah diklaim guru beserta jumlah pesan
+  /// siswa yang belum dibalas.
+  Future<ReportResult<List<TeacherThreadSummary>>> teacherThreads();
+
   /// Ambil satu laporan berdasarkan id (dibatasi RLS).
   Future<ReportResult<Report>> reportById(String reportId);
 
@@ -61,6 +73,12 @@ abstract class ReportRepository {
 
   /// Stream realtime untuk perubahan laporan.
   Stream<List<Report>> watchReports();
+
+  /// Stream realtime untuk ringkasan thread yang ditangani guru.
+  ///
+  /// Mengembalikan thread yang sudah diklaim guru beserta jumlah pesan
+  /// siswa yang belum dibalas.
+  Stream<List<TeacherThreadSummary>> watchTeacherThreads();
 
   /// Stream realtime untuk pesan pada satu percakapan.
   Stream<List<ReportMessage>> watchMessages(String reportId);

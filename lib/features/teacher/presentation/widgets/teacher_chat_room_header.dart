@@ -18,14 +18,15 @@ enum TeacherChatStatus {
 }
 
 /// Header ruang chat guru.
-/// Memuat tombol kembali, kode tiket, penanda "Siswa anonim", badge status
-/// yang bisa diubah, dan tombol menu.
+/// Memuat tombol kembali, kode tiket, nama pelapor (sudah dimasking), badge
+/// status yang bisa diubah, dan tombol menu.
 class TeacherChatRoomHeader extends StatelessWidget {
   const TeacherChatRoomHeader({
     super.key,
     required this.ticketCode,
     required this.status,
     required this.onBack,
+    this.studentName,
     this.onStatusTap,
     this.onMenuTap,
   });
@@ -33,6 +34,10 @@ class TeacherChatRoomHeader extends StatelessWidget {
   final String ticketCode;
   final TeacherChatStatus status;
   final VoidCallback onBack;
+
+  /// Nama pelapor dari database (sudah dimasking menjadi "Siswa Anonim").
+  final String? studentName;
+
   final VoidCallback? onStatusTap;
   final VoidCallback? onMenuTap;
 
@@ -78,7 +83,7 @@ class TeacherChatRoomHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Siswa anonim',
+                  _subtitle(),
                   style: AppTextStyles.small.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -131,5 +136,12 @@ class TeacherChatRoomHeader extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Subjudul header: nama pelapor, default "Siswa anonim".
+  String _subtitle() {
+    final String name = (studentName ?? '').trim();
+    if (name.isEmpty) return 'Siswa anonim';
+    return name;
   }
 }

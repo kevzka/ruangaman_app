@@ -126,6 +126,102 @@ class SupabaseReportRepository implements ReportRepository {
   }
 
   @override
+  Future<ReportResult<Report>> teacherReportByTicketCode(
+    String ticketCode,
+  ) async {
+    try {
+      final Map<String, dynamic>? row = await client
+          .from(_reportsView)
+          .select(_reportColumns)
+          .eq('ticket_code', ticketCode.trim())
+          .maybeSingle();
+      if (row == null) {
+        return const ReportResult<Report>.failure(
+          'Laporan tidak ditemukan atau sudah ditangani guru lain.',
+        );
+      }
+      return ReportResult<Report>.success(Report.fromRow(row));
+    } on PostgrestException catch (error) {
+      return ReportResult<Report>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<Report>.failure('Gagal memuat laporan.');
+    }
+  }
+
+  @override
+  Future<ReportResult<List<TeacherThreadSummary>>> teacherThreads() async {
+    try {
+      final List<Map<String, dynamic>> rows = await client
+          .from(_reportsView)
+          .select(_reportColumns)
+          .order('created_at', ascending: false);
+
+      final List<Report> reports = rows
+          .map(Report.fromRow)
+          .where((Report report) => report.isHandled)
+          .toList(growable: false);
+
+      final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
+      for (final Report report in reports) {
+        final ReportResult<List<ReportMessage>> messagesResult = await messages(
+          report.id,
+        );
+        if (!messagesResult.isSuccess) continue;
+        final List<ReportMessage> threadMessages =
+            messagesResult.data ?? <ReportMessage>[];
+        summaries.add(_summarize(report, threadMessages));
+      }
+
+      summaries.sort((TeacherThreadSummary a, TeacherThreadSummary b) {
+        final DateTime aTime = a.lastMessageAt ?? a.report.createdAt;
+        final DateTime bTime = b.lastMessageAt ?? b.report.createdAt;
+        return bTime.compareTo(aTime);
+      });
+
+      return ReportResult<List<TeacherThreadSummary>>.success(summaries);
+    } on PostgrestException catch (error) {
+      return ReportResult<List<TeacherThreadSummary>>.failure(
+        _readableError(error.message),
+      );
+    } catch (_) {
+      return const ReportResult<List<TeacherThreadSummary>>.failure(
+        'Gagal memuat daftar percakapan.',
+      );
+    }
+  }
+
+  /// Menghitung jumlah pesan siswa yang belum dibalas guru.
+  ///
+  /// "Belum dibalas" = pesan siswa yang dikirim setelah pesan terakhir guru
+  /// pada thread tersebut. Bila belum ada balasan guru, seluruh pesan siswa
+  /// dihitung belum terbaca.
+  TeacherThreadSummary _summarize(
+    Report report,
+    List<ReportMessage> threadMessages,
+  ) {
+    int lastTeacherIndex = -1;
+    for (int i = 0; i < threadMessages.length; i++) {
+      if (threadMessages[i].isFromTeacher) lastTeacherIndex = i;
+    }
+
+    int unread = 0;
+    for (int i = lastTeacherIndex + 1; i < threadMessages.length; i++) {
+      if (!threadMessages[i].isFromTeacher) unread++;
+    }
+
+    final ReportMessage? last = threadMessages.isEmpty
+        ? null
+        : threadMessages.last;
+
+    return TeacherThreadSummary(
+      report: report,
+      unreadCount: unread,
+      lastMessageAt: last?.createdAt ?? report.lastMessageAt,
+      lastMessagePreview: last?.content ?? report.lastMessagePreview,
+    );
+  }
+
+  @override
   Future<ReportResult<Report>> reportById(String reportId) async {
     try {
       final Map<String, dynamic>? row = await client
@@ -274,7 +370,16 @@ class SupabaseReportRepository implements ReportRepository {
     return _watchTable(
       table: 'reports',
       channelName: 'reports-live',
-      read: myReports,
+      read: teacherReports,
+    );
+  }
+
+  @override
+  Stream<List<TeacherThreadSummary>> watchTeacherThreads() {
+    return _watchTable<TeacherThreadSummary>(
+      table: 'reports',
+      channelName: 'teacher-threads-live',
+      read: teacherThreads,
     );
   }
 

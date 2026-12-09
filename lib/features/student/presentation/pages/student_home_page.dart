@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/di/auth_scope.dart';
@@ -11,7 +11,7 @@ import '../widgets/student_emergency_notice.dart';
 import '../widgets/student_hero_card.dart';
 
 /// Beranda Siswa.
-/// Sumber desain: Figma `13 Prototype Student App` â†’ `S1 - Beranda Siswa` (360 x 800).
+/// Sumber desain: Figma `13 Prototype Student App` → `S1 - Beranda Siswa` (360 x 800).
 class StudentHomePage extends StatefulWidget {
   const StudentHomePage({super.key, this.name, this.phone});
 
@@ -23,8 +23,6 @@ class StudentHomePage extends StatefulWidget {
 }
 
 class _StudentHomePageState extends State<StudentHomePage> {
-  int _tabIndex = 0;
-
   Future<void> _signOut() async {
     await AuthScope.read(context).signOut();
     if (!mounted) return;
@@ -37,12 +35,9 @@ class _StudentHomePageState extends State<StudentHomePage> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
-        child: _tabIndex == 0 ? _buildBeranda() : _buildComingSoon(),
+        child: _buildBeranda(),
       ),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: _tabIndex,
-        onSelected: (int index) => setState(() => _tabIndex = index),
-      ),
+      bottomNavigationBar: const AppBottomNav(currentIndex: 0),
     );
   }
 
@@ -118,32 +113,6 @@ class _StudentHomePageState extends State<StudentHomePage> {
     );
   }
 
-  Widget _buildComingSoon() {
-    final List<String> labels = <String>[
-      'Laporan Saya',
-      'Chat Saya',
-      'Profil Saya',
-    ];
-    final String label = labels[_tabIndex - 1];
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.s24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(label, style: AppTextStyles.h2),
-            const SizedBox(height: AppSpacing.s8),
-            Text(
-              'Halaman ini sedang dikerjakan. Kembali ke Beranda untuk '
-              'melihat menu utama.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   void _showInfo(String title, String message) {
     showModalBottomSheet<void>(

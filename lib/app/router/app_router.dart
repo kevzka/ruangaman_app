@@ -7,24 +7,15 @@ import '../../features/auth/presentation/pages/register_page.dart';
 import '../../features/auth/presentation/pages/role_selection_page.dart';
 import '../../features/auth/presentation/state/auth_controller.dart';
 import '../../features/student/presentation/pages/student_chat_entry_page.dart';
+import '../../features/student/presentation/pages/student_chat_list_page.dart';
 import '../../features/student/presentation/pages/student_chat_room_page.dart';
 import '../../features/student/presentation/pages/student_home_page.dart';
 import '../../features/teacher/presentation/pages/teacher_chat_room_page.dart';
 import '../../features/teacher/presentation/pages/teacher_home_page.dart';
+import '../../features/teacher/presentation/pages/teacher_message_list_page.dart';
+import 'app_routes.dart';
 
-/// Path routing aplikasi.
-class AppRoutes {
-  const AppRoutes._();
-
-  static const String role = '/role';
-  static const String login = '/login';
-  static const String register = '/register';
-  static const String student = '/student';
-  static const String teacher = '/teacher';
-  static const String studentChat = '/student/chat';
-  static const String studentChatRoom = '/student/chat/room';
-  static const String teacherChatRoom = '/teacher/chat/room';
-}
+export 'app_routes.dart';
 
 /// Halaman tujuan sesuai peran akun yang sedang login.
 String homeRouteFor(UserRole? role) =>
@@ -89,6 +80,11 @@ GoRouter buildAppRouter(AuthController controller) {
             const StudentChatEntryPage(),
       ),
       GoRoute(
+        path: AppRoutes.studentChatList,
+        builder: (BuildContext context, GoRouterState state) =>
+            const StudentChatListPage(),
+      ),
+      GoRoute(
         path: AppRoutes.studentChatRoom,
         builder: (BuildContext context, GoRouterState state) {
           final String? code = state.uri.queryParameters['kode'];
@@ -110,6 +106,11 @@ GoRouter buildAppRouter(AuthController controller) {
             phone: account?.phone,
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.teacherMessages,
+        builder: (BuildContext context, GoRouterState state) =>
+            const TeacherMessageListPage(),
       ),
       GoRoute(
         path: AppRoutes.teacherChatRoom,

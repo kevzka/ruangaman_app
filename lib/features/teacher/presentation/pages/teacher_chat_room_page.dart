@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/di/report_scope.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../features/reports/domain/entities/report.dart';
 import '../../../../shared/widgets/bottom_nav.dart';
+import '../state/teacher_chat_room_controller.dart';
 import '../widgets/teacher_chat_bubble.dart';
 import '../widgets/teacher_chat_composer_bar.dart';
 import '../widgets/teacher_chat_room_header.dart';
@@ -14,19 +17,20 @@ import '../widgets/teacher_quick_reply_bar.dart';
 /// Sumber desain: Figma `antiBully` -> prototype Guru (frame `G6`) dan
 /// `G6 - Balasan Terkirim` (360 x 800).
 ///
-/// Catatan: halaman ini masih UI-first. Pesan dan status tiket belum
-/// tersambung ke database, seluruh data masih contoh di memori lokal.
+/// Data diambil dari Supabase:
+/// - Laporan & pesan dibaca lewat view bermasking (`reports_masked`,
+///   `report_messages_masked`).
+/// - Balasan dikirim lewat RPC `teacher_reply_and_claim` (otomatis mengklaim
+///   laporan bila belum ada guru yang menanganinya).
+/// - Perubahan status memakai RPC `teacher_update_report_status`.
+/// - Pesan baru diterima realtime.
 class TeacherChatRoomPage extends StatefulWidget {
   const TeacherChatRoomPage({
     super.key,
     this.ticketCode = 'RA-7K4Q-92XM',
-    this.status = TeacherChatStatus.diproses,
-    this.messages = const <TeacherChatMessage>[],
   });
 
   final String ticketCode;
-  final TeacherChatStatus status;
-  final List<TeacherChatMessage> messages;
 
   @override
   State<TeacherChatRoomPage> createState() => _TeacherChatRoomPageState();
@@ -34,63 +38,100 @@ class TeacherChatRoomPage extends StatefulWidget {
 
 class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
   final TextEditingController _composerController = TextEditingController();
-  final List<TeacherChatMessage> _messages = <TeacherChatMessage>[];
-  late TeacherChatStatus _status = widget.status;
-
-  static final List<TeacherChatMessage> _defaultMessages = <TeacherChatMessage>[
-    TeacherChatMessage(
-      text: 'Status laporan diubah menjadi Diproses.',
-      author: TeacherChatAuthor.guru,
-      isSystem: true,
-    ),
-    TeacherChatMessage(
-      text: 'Halo Bu, saya diganggu di kelas kemarin.',
-      author: TeacherChatAuthor.siswa,
-    ),
-    TeacherChatMessage(
-      text: 'Halo, saya Bu Rina. Terima kasih sudah menghubungi. Kamu aman '
-          'di sini, boleh cerita pelan-pelan.',
-      author: TeacherChatAuthor.guru,
-    ),
-    TeacherChatMessage(
-      text: 'Mereka terus mengejek saya. Satu teman juga ikut, jadi saya '
-          'tidak mau sendirian.',
-      author: TeacherChatAuthor.siswa,
-    ),
-    TeacherChatMessage(
-      text: 'Terima kasih sudah berani bercerita. Aku akan menindaklanjuti '
-          'laporan ini dan besok pagi aku temui kelasmu.',
-      author: TeacherChatAuthor.guru,
-    ),
-  ];
+  final ScrollController _scrollController = ScrollController();
+  late final TeacherChatRoomController _controller;
 
   @override
   void initState() {
     super.initState();
-    if (widget.messages.isEmpty) {
-      _messages.addAll(_defaultMessages);
-    } else {
-      _messages.addAll(widget.messages);
-    }
+    _controller = TeacherChatRoomController(ReportScope.read(context).repository);
+    _controller.addListener(_onChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _controller.start(ticketCode: widget.ticketCode);
+    });
+  }
+
+  void _onChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_onChanged);
+    _controller.dispose();
     _composerController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  void _sendMessage(String text) {
+  Future<void> _sendMessage(String text) async {
     final String value = text.trim();
-    if (value.isEmpty) {
-      return;
-    }
-    setState(() {
-      _messages.add(
-        TeacherChatMessage(text: value, author: TeacherChatAuthor.guru),
-      );
-    });
+    if (value.isEmpty) return;
     _composerController.clear();
+    final bool sent = await _controller.reply(value);
+    if (!mounted) return;
+    if (sent) return;
+    final String? error = _controller.errorMessage;
+    if (error != null) {
+      _showError(error);
+    }
+  }
+
+  void _showError(String message) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (BuildContext sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.all(AppSpacing.s24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                _controller.isClaimedByOtherTeacher
+                    ? 'Laporan sudah ditangani guru lain'
+                    : 'Balasan gagal dikirim',
+                style: AppTextStyles.h2,
+              ),
+              const SizedBox(height: AppSpacing.s8),
+              Text(
+                message,
+                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: AppSpacing.s24),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    minimumSize: const Size.fromHeight(44),
+                  ),
+                  child: const Text('Tutup'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _pickStatus() async {
@@ -120,17 +161,14 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
               const SizedBox(height: AppSpacing.s16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.side),
-                child: Text(
-                  'Ubah status laporan',
-                  style: AppTextStyles.h2,
-                ),
+                child: Text('Ubah status laporan', style: AppTextStyles.h2),
               ),
               const SizedBox(height: AppSpacing.s12),
               for (final TeacherChatStatus option
                   in TeacherChatStatus.values) ...<Widget>[
                 ListTile(
                   title: Text(option.label, style: AppTextStyles.body),
-                  trailing: option == _status
+                  trailing: option == _chatStatus()
                       ? Icon(Icons.check_rounded, color: option.color)
                       : null,
                   onTap: () => Navigator.of(context).pop(option),
@@ -143,19 +181,18 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
       },
     );
 
-    if (picked == null || picked == _status) {
-      return;
+    if (picked == null) return;
+
+    final ReportStatus? target = _toReportStatus(picked);
+    if (target == null) return;
+
+    final bool ok = await _controller.updateStatus(target);
+    if (!mounted) return;
+    if (ok) return;
+    final String? error = _controller.errorMessage;
+    if (error != null) {
+      _showError(error);
     }
-    setState(() {
-      _status = picked;
-      _messages.add(
-        TeacherChatMessage(
-          text: 'Status laporan diubah menjadi ${picked.label}.',
-          author: TeacherChatAuthor.guru,
-          isSystem: true,
-        ),
-      );
-    });
   }
 
   void _showMenu() {
@@ -190,8 +227,38 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
     );
   }
 
+  /// Status thread saat ini dalam bentuk badge prototype.
+  TeacherChatStatus _chatStatus() {
+    final Report? report = _controller.report;
+    if (report == null) return TeacherChatStatus.baru;
+    switch (report.status) {
+      case ReportStatus.open:
+        return TeacherChatStatus.baru;
+      case ReportStatus.claimed:
+      case ReportStatus.inProgress:
+        return TeacherChatStatus.diproses;
+      case ReportStatus.resolved:
+      case ReportStatus.closed:
+        return TeacherChatStatus.selesai;
+    }
+  }
+
+  /// Pemetaan badge prototype ke status database.
+  ReportStatus? _toReportStatus(TeacherChatStatus status) {
+    switch (status) {
+      case TeacherChatStatus.baru:
+        return ReportStatus.open;
+      case TeacherChatStatus.diproses:
+        return ReportStatus.inProgress;
+      case TeacherChatStatus.selesai:
+        return ReportStatus.resolved;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final Report? report = _controller.report;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -199,26 +266,14 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
         child: Column(
           children: <Widget>[
             TeacherChatRoomHeader(
-              ticketCode: widget.ticketCode,
-              status: _status,
+              ticketCode: report?.ticketCode ?? widget.ticketCode,
+              status: _chatStatus(),
+              studentName: report?.displayStudentName,
               onBack: () => context.go(AppRoutes.teacher),
               onStatusTap: _pickStatus,
               onMenuTap: _showMenu,
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.s16,
-                  AppSpacing.s12,
-                  AppSpacing.s16,
-                  AppSpacing.s12,
-                ),
-                children: <Widget>[
-                  for (final TeacherChatMessage message in _messages)
-                    TeacherChatBubble(message: message),
-                ],
-              ),
-            ),
+            Expanded(child: _buildBody()),
             TeacherQuickReplyBar(onSelected: _sendMessage),
             TeacherChatComposerBar(
               controller: _composerController,
@@ -227,14 +282,90 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
           ],
         ),
       ),
-      bottomNavigationBar: AppBottomNav(
+      bottomNavigationBar: const AppBottomNav(
         currentIndex: 2,
-        onSelected: (int index) {
-          if (index == 0) {
-            context.go(AppRoutes.teacher);
-          }
-        },
         items: AppBottomNav.teacherItems,
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_controller.isLoading && _controller.report == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_controller.report == null) {
+      return _buildNotFound();
+    }
+
+    final List<ReportMessage> messages = _controller.messages;
+    if (messages.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.s24),
+          child: Text(
+            'Belum ada pesan pada percakapan ini.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      controller: _scrollController,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.s16,
+        AppSpacing.s12,
+        AppSpacing.s16,
+        AppSpacing.s12,
+      ),
+      children: <Widget>[
+        for (final ReportMessage message in messages)
+          TeacherChatBubble(
+            text: message.content,
+            isFromTeacher: message.isFromTeacher,
+            senderName: message.displaySenderName,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildNotFound() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.s24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(
+              Icons.search_off_rounded,
+              color: AppColors.textSecondary,
+              size: 40,
+            ),
+            const SizedBox(height: AppSpacing.s16),
+            Text('Laporan tidak ditemukan', style: AppTextStyles.h2),
+            const SizedBox(height: AppSpacing.s8),
+            Text(
+              _controller.errorMessage ??
+                  'Laporan tidak tersedia atau sudah ditangani guru lain.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.s24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => context.go(AppRoutes.teacher),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: const Text('Kembali ke Beranda'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
