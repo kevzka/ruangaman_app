@@ -10,6 +10,8 @@ import '../../features/student/presentation/pages/student_chat_entry_page.dart';
 import '../../features/student/presentation/pages/student_chat_list_page.dart';
 import '../../features/student/presentation/pages/student_chat_room_page.dart';
 import '../../features/student/presentation/pages/student_home_page.dart';
+import '../../features/student/presentation/pages/student_report_form_page.dart';
+import '../../features/student/presentation/pages/student_report_sent_page.dart';
 import '../../features/teacher/presentation/pages/teacher_chat_room_page.dart';
 import '../../features/teacher/presentation/pages/teacher_home_page.dart';
 import '../../features/teacher/presentation/pages/teacher_message_list_page.dart';
@@ -95,6 +97,18 @@ GoRouter buildAppRouter(AuthController controller) {
             reportId: reportId,
             isNewChat: isNew,
           );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.studentReportForm,
+        builder: (BuildContext context, GoRouterState state) =>
+            const StudentReportFormPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.studentReportSent,
+        builder: (BuildContext context, GoRouterState state) {
+          final String? code = state.uri.queryParameters['kode'];
+          return StudentReportSentPage(ticketCode: code ?? 'RA-7K4Q-92XM');
         },
       ),
       GoRoute(

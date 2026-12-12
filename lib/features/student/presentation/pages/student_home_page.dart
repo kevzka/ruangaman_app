@@ -11,7 +11,7 @@ import '../widgets/student_emergency_notice.dart';
 import '../widgets/student_hero_card.dart';
 
 /// Beranda Siswa.
-/// Sumber desain: Figma `13 Prototype Student App` → `S1 - Beranda Siswa` (360 x 800).
+/// Sumber desain: Figma `13 Prototype Student App` -> `S1 - Beranda Siswa` (360 x 800).
 class StudentHomePage extends StatefulWidget {
   const StudentHomePage({super.key, this.name, this.phone});
 
@@ -60,10 +60,7 @@ class _StudentHomePageState extends State<StudentHomePage> {
             icon: Icons.format_align_left_rounded,
             iconBackground: const Color(0xFFEAF1F9),
             iconColor: AppColors.primary,
-            onTap: () => _showInfo(
-              'Lapor Kejadian',
-              'Form pelaporan (S2) sedang disiapkan.',
-            ),
+            onTap: () => context.go(AppRoutes.studentReportForm),
           ),
           const SizedBox(height: AppSpacing.s16),
           StudentActionCard(
@@ -86,10 +83,7 @@ class _StudentHomePageState extends State<StudentHomePage> {
               color: AppColors.textSecondary,
               size: 22,
             ),
-            onTap: () => _showInfo(
-              'Cek Status Tiket',
-              'Pengecekan status tiket (S4) sedang disiapkan.',
-            ),
+            onTap: () => context.go(AppRoutes.studentChat),
           ),
           const SizedBox(height: AppSpacing.s16),
           const StudentEmergencyNotice(),
@@ -110,46 +104,6 @@ class _StudentHomePageState extends State<StudentHomePage> {
           ),
         ],
       ),
-    );
-  }
-
-
-  void _showInfo(String title, String message) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
-      builder: (BuildContext sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.all(AppSpacing.s24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(title, style: AppTextStyles.h2),
-              const SizedBox(height: AppSpacing.s8),
-              Text(
-                message,
-                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: AppSpacing.s24),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    minimumSize: const Size.fromHeight(44),
-                  ),
-                  child: const Text('Tutup'),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }
