@@ -102,22 +102,22 @@ class ReportChoiceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.pill);
+
     return Material(
       color: AppColors.white,
-      borderRadius: BorderRadius.circular(AppRadius.pill),
+      borderRadius: radius,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: radius,
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
-          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.s16,
             vertical: AppSpacing.s12,
           ),
           decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
+            borderRadius: radius,
             border: Border.all(
               color: isSelected ? AppColors.primary : AppColors.border,
               width: isSelected ? 1.5 : 1,
@@ -125,6 +125,9 @@ class ReportChoiceChip extends StatelessWidget {
           ),
           child: Text(
             label,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
             style: AppTextStyles.body.copyWith(
               color: AppColors.text,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,

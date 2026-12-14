@@ -160,7 +160,9 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
       context: context,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) {
         return Padding(
@@ -173,7 +175,9 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
               const SizedBox(height: AppSpacing.s8),
               Text(
                 message,
-                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: AppSpacing.s24),
               SizedBox(
@@ -200,7 +204,9 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
       backgroundColor: AppColors.white,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) {
         return ReportLocationSheet(
@@ -313,34 +319,32 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
         const SizedBox(height: AppSpacing.s24),
         Text('Jenis kejadian', style: AppTextStyles.label),
         const SizedBox(height: AppSpacing.s12),
-        Wrap(
-          spacing: AppSpacing.s12,
-          runSpacing: AppSpacing.s12,
-          children: <Widget>[
-            for (final ReportIncidentType type in ReportIncidentType.values)
-              ReportChoiceChip(
-                label: type.label,
-                isSelected: _controller.incidentType == type,
-                onTap: () => _controller.selectIncidentType(type),
-              ),
-          ],
+        Container(
+          color: AppColors.background,
+          width: double.infinity,
+          child: Wrap(
+            spacing: AppSpacing.s8,
+            runSpacing: AppSpacing.s8,
+            children: <Widget>[
+              for (final ReportIncidentType type in ReportIncidentType.values)
+                ReportChoiceChip(
+                  label: type.label,
+                  isSelected: _controller.incidentType == type,
+                  onTap: () => _controller.selectIncidentType(type),
+                ),
+            ],
+          ),
         ),
         if (_controller.invalidField == 'incidentType')
-          const ReportValidationError(
-            message: 'Wajib pilih jenis kejadian.',
-          ),
+          const ReportValidationError(message: 'Wajib pilih jenis kejadian.'),
         const SizedBox(height: AppSpacing.s24),
         Text('Lokasi atau platform', style: AppTextStyles.label),
         const SizedBox(height: AppSpacing.s12),
         _buildLocationField(),
         if (_controller.invalidField == 'location')
-          const ReportValidationError(
-            message: 'Wajib pilih lokasi kejadian.',
-          ),
+          const ReportValidationError(message: 'Wajib pilih lokasi kejadian.'),
         const SizedBox(height: AppSpacing.s24),
-        Text('Kapan kejadian terjadi?', style: AppTextStyles.label),
-        const SizedBox(height: AppSpacing.s12),
-        Text('Tanggal & waktu', style: AppTextStyles.label),
+        Text('Tanggal & waktu kejadian', style: AppTextStyles.label),
         const SizedBox(height: AppSpacing.s8),
         _buildDateField(),
       ],

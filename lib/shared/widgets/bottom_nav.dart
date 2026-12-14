@@ -71,7 +71,7 @@ class AppBottomNav extends StatelessWidget {
         case 2:
           context.go(AppRoutes.teacherMessages);
         default:
-          _showPlaceholder(context, 'Profil', 'Halaman ini sedang dikerjakan.');
+          context.go(AppRoutes.teacherProfile);
       }
       return;
     }
@@ -80,11 +80,11 @@ class AppBottomNav extends StatelessWidget {
       case 0:
         context.go(AppRoutes.student);
       case 1:
-        _showPlaceholder(context, 'Laporan Saya', 'Halaman ini sedang dikerjakan.');
+        context.go(AppRoutes.studentReportList);
       case 2:
         context.go(AppRoutes.studentChatList);
       default:
-        _showPlaceholder(context, 'Profil Saya', 'Halaman ini sedang dikerjakan.');
+        context.go(AppRoutes.studentProfile);
     }
   }
 

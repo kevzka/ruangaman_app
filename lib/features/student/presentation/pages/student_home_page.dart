@@ -83,7 +83,7 @@ class _StudentHomePageState extends State<StudentHomePage> {
               color: AppColors.textSecondary,
               size: 22,
             ),
-            onTap: () => context.go(AppRoutes.studentChat),
+            onTap: () => context.go(AppRoutes.studentTicketStatus),
           ),
           const SizedBox(height: AppSpacing.s16),
           const StudentEmergencyNotice(),

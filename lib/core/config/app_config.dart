@@ -30,6 +30,27 @@ class AppConfig {
   /// Nama peran guru.
   static const String teacherLabel = 'Guru';
 
+  /// Jabatan yang ditampilkan pada halaman profil guru.
+  ///
+  /// Sumber: Figma `antiBully` -> `14 Prototype Guru BK` -> frame `G7`.
+  /// Terminologi produk memakai "guru", jadi nilai default hanya "Guru"
+  /// (bukan singkatan/iringan "BK"). Bisa dioverride saat build/run:
+  /// `--dart-define=TEACHER_JOB_TITLE=...`.
+  static const String teacherJobTitle = String.fromEnvironment(
+    'TEACHER_JOB_TITLE',
+    defaultValue: 'Guru',
+  );
+
+  /// Nama sekolah yang ditampilkan pada halaman profil guru.
+  ///
+  /// Sumber: Figma `antiBully` -> `14 Prototype Guru BK` -> frame `G7`.
+  /// Bisa dioverride saat build/run:
+  /// `--dart-define=SCHOOL_NAME=...`.
+  static const String defaultSchoolName = String.fromEnvironment(
+    'SCHOOL_NAME',
+    defaultValue: 'SMP Nusantara 01',
+  );
+
   /// URL Supabase project.
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',

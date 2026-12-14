@@ -18,9 +18,30 @@ class AppRoutes {
   /// Formulir pelaporan siswa (S2, 3 langkah).
   static const String studentReportForm = '/student/report/form';
 
+  /// Daftar laporan siswa ("Laporan Saya").
+  static const String studentReportList = '/student/reports';
+
   /// Konfirmasi laporan terkirim (S3) dengan kode tiket.
   static const String studentReportSent = '/student/report/sent';
 
+  /// Halaman cek status tiket siswa (S4).
+  static const String studentTicketStatus = '/student/report/status';
+
+  /// Halaman profil siswa.
+  static const String studentProfile = '/student/profile';
+
   static const String teacherMessages = '/teacher/messages';
   static const String teacherChatRoom = '/teacher/chat/room';
+
+  /// Halaman profil guru (G7).
+  static const String teacherProfile = '/teacher/profile';
+
+  /// Sub-halaman profil guru: notifikasi laporan.
+  static const String teacherProfileNotifications = '/teacher/profile/notifikasi';
+
+  /// Sub-halaman profil guru: keamanan akun.
+  static const String teacherProfileSecurity = '/teacher/profile/keamanan';
+
+  /// Sub-halaman profil guru: bantuan & panduan.
+  static const String teacherProfileHelp = '/teacher/profile/bantuan';
 }
