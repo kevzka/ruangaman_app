@@ -20,6 +20,8 @@ import '../../features/teacher/presentation/pages/teacher_home_page.dart';
 import '../../features/teacher/presentation/pages/teacher_message_list_page.dart';
 import '../../features/teacher/presentation/pages/teacher_profile_info_page.dart';
 import '../../features/teacher/presentation/pages/teacher_profile_page.dart';
+import '../../features/teacher/presentation/pages/teacher_report_detail_page.dart';
+import '../../features/teacher/presentation/pages/teacher_report_list_page.dart';
 import 'app_routes.dart';
 
 export 'app_routes.dart';
@@ -151,6 +153,18 @@ GoRouter buildAppRouter(AuthController controller) {
         builder: (BuildContext context, GoRouterState state) {
           final String? code = state.uri.queryParameters['kode'];
           return TeacherChatRoomPage(ticketCode: code ?? 'RA-7K4Q-92XM');
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.teacherReportList,
+        builder: (BuildContext context, GoRouterState state) =>
+            const TeacherReportListPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.teacherReportDetail,
+        builder: (BuildContext context, GoRouterState state) {
+          final String? code = state.uri.queryParameters['kode'];
+          return TeacherReportDetailPage(ticketCode: code ?? 'RA-7K4Q-92XM');
         },
       ),
       GoRoute(

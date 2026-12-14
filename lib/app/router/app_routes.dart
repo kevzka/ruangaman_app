@@ -33,6 +33,12 @@ class AppRoutes {
   static const String teacherMessages = '/teacher/messages';
   static const String teacherChatRoom = '/teacher/chat/room';
 
+  /// Daftar laporan guru ("Laporan", G3).
+  static const String teacherReportList = '/teacher/reports';
+
+  /// Halaman detail laporan guru (G4).
+  static const String teacherReportDetail = '/teacher/report/detail';
+
   /// Halaman profil guru (G7).
   static const String teacherProfile = '/teacher/profile';
 

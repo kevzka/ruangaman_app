@@ -60,6 +60,15 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
     context.go(AppRoutes.role);
   }
 
+  /// Membuka halaman detail laporan guru (G4).
+  void _openReportDetail(String ticketCode) {
+    context.push(
+      '${AppRoutes.teacherReportDetail}'
+      '?kode=${Uri.encodeComponent(ticketCode)}',
+    );
+  }
+
+  /// Membuka ruang chat guru (G6).
   void _openChatRoom(String ticketCode) {
     context.push(
       '${AppRoutes.teacherChatRoom}?kode=${Uri.encodeComponent(ticketCode)}',
@@ -129,7 +138,7 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
                       : report.displayStudentName,
                   status: _reportStatus(report.status),
                   isAnonymous: report.isStudentAnonymous,
-                  onTap: () => _openChatRoom(report.ticketCode),
+                  onTap: () => _openReportDetail(report.ticketCode),
                 ),
                 const SizedBox(height: AppSpacing.s12),
               ],

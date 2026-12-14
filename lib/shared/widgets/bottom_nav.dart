@@ -67,7 +67,7 @@ class AppBottomNav extends StatelessWidget {
         case 0:
           context.go(AppRoutes.teacher);
         case 1:
-          _showPlaceholder(context, 'Laporan', 'Halaman ini sedang dikerjakan.');
+          context.go(AppRoutes.teacherReportList);
         case 2:
           context.go(AppRoutes.teacherMessages);
         default:
@@ -86,33 +86,6 @@ class AppBottomNav extends StatelessWidget {
       default:
         context.go(AppRoutes.studentProfile);
     }
-  }
-
-  void _showPlaceholder(BuildContext context, String title, String message) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
-      builder: (BuildContext sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.all(AppSpacing.s24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(title, style: AppTextStyles.h2),
-              const SizedBox(height: AppSpacing.s8),
-              Text(
-                message,
-                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
-              ),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   @override
