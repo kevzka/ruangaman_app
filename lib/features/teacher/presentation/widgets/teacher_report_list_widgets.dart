@@ -19,7 +19,8 @@ String reportLocationLabel(Report report) {
   final String description = report.description;
   final int separator = description.indexOf('---');
   if (separator < 0) return '';
-  for (final String rawLine in description.substring(separator + 3).split('\n')) {
+  for (final String rawLine
+      in description.substring(separator + 3).split('\n')) {
     final String line = rawLine.trim();
     if (line.toLowerCase().startsWith('lokasi:')) {
       return line.substring(line.indexOf(':') + 1).trim();
@@ -82,7 +83,9 @@ class TeacherReportListCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       report.ticketCode,
-                      style: AppTextStyles.h3.copyWith(color: AppColors.primary),
+                      style: AppTextStyles.h3.copyWith(
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.s8),
@@ -96,15 +99,10 @@ class TeacherReportListCard extends StatelessWidget {
                 runSpacing: AppSpacing.s4,
                 children: <Widget>[
                   Text(
-                    report.title.isEmpty
-                        ? report.category.label
-                        : report.title,
+                    report.title.isEmpty ? report.category.label : report.title,
                     style: AppTextStyles.h3,
                   ),
-                  Text(
-                    '$dateLabel • $timeLabel',
-                    style: AppTextStyles.small,
-                  ),
+                  Text('$dateLabel • $timeLabel', style: AppTextStyles.small),
                 ],
               ),
               const SizedBox(height: AppSpacing.s12),
@@ -233,27 +231,30 @@ class TeacherFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? AppColors.primary : AppColors.white,
-      borderRadius: BorderRadius.circular(AppRadius.pill),
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: selected ? AppColors.primary : const Color(0xFFD5DCE4),
+        ),
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        customBorder: const StadiumBorder(),
         child: Container(
           height: 44,
           constraints: const BoxConstraints(minWidth: 64),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(
-              color: selected ? AppColors.primary : const Color(0xFFD5DCE4),
-            ),
-          ),
-          child: Text(
-            label,
-            style: AppTextStyles.body.copyWith(
-              color: selected ? AppColors.white : AppColors.text,
-              fontWeight: FontWeight.w600,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Text(
+                label,
+                style: AppTextStyles.body.copyWith(
+                  color: selected ? AppColors.white : AppColors.text,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -263,7 +264,11 @@ class TeacherFilterChip extends StatelessWidget {
 
 /// Tombol pembuka bottom sheet filter (ikon slider) di ujung baris filter.
 class TeacherFilterButton extends StatelessWidget {
-  const TeacherFilterButton({super.key, required this.onTap, this.active = false});
+  const TeacherFilterButton({
+    super.key,
+    required this.onTap,
+    this.active = false,
+  });
 
   final VoidCallback onTap;
 
@@ -301,43 +306,59 @@ class TeacherFilterButton extends StatelessWidget {
 
 /// Empty state G3 (Figma `G3EMPTY`).
 class TeacherReportEmptyState extends StatelessWidget {
-  const TeacherReportEmptyState({super.key});
+  const TeacherReportEmptyState({super.key, this.onRefresh});
+
+  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.s32),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.side,
+        AppSpacing.s32,
+        AppSpacing.side,
+        AppSpacing.s24,
+      ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Container(
-            width: 190,
-            height: 64,
+            width: 88,
+            height: 56,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: const Color(0xFFE8F0F7),
-              borderRadius: BorderRadius.circular(AppRadius.pill),
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(AppRadius.bigButton),
             ),
-            child: Center(
-              child: Container(
-                width: 40,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(AppRadius.input),
-                ),
-              ),
+            child: const Icon(
+              Icons.inbox_outlined,
+              color: Color(0xFF3E6A99),
+              size: 28,
             ),
           ),
-          const SizedBox(height: AppSpacing.s24),
+          const SizedBox(height: AppSpacing.s16),
           Text(
             'Belum ada laporan',
-            style: AppTextStyles.h1.copyWith(fontSize: 22),
+            textAlign: TextAlign.center,
+            style: AppTextStyles.h2,
           ),
-          const SizedBox(height: AppSpacing.s8),
+          const SizedBox(height: AppSpacing.s12),
           Text(
             'Laporan yang siswa kirim akan otomatis muncul di sini.',
             textAlign: TextAlign.center,
             style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
           ),
+          if (onRefresh != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.s24),
+            TextButton(
+              onPressed: onRefresh,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                minimumSize: const Size(44, 44),
+              ),
+              child: const Text('Muat ulang'),
+            ),
+          ],
         ],
       ),
     );

@@ -5,9 +5,7 @@ import '../../../../core/theme/app_tokens.dart';
 
 /// Baris menu pada halaman "Profil" milik guru.
 ///
-/// Sumber desain: Figma `antiBully` -> `14 Prototype Guru BK` -> frame `G7`
-/// -> kartu berisi baris "Notifikasi laporan", "Keamanan akun", dan
-/// "Bantuan & panduan".
+/// Mengikuti gaya baris menu pada halaman profil siswa.
 ///
 /// Baris ini hanya menampilkan label dan chevron; aksi ditekan ditangani
 /// oleh halaman induk.
@@ -31,7 +29,7 @@ class TeacherProfileRow extends StatelessWidget {
         onTap: onTap,
         child: Container(
           width: double.infinity,
-          height: 44,
+          height: 52,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
           child: Row(
             children: <Widget>[
@@ -45,7 +43,7 @@ class TeacherProfileRow extends StatelessWidget {
                 ),
               ),
               const Icon(
-                Icons.keyboard_arrow_down_rounded,
+                Icons.chevron_right_rounded,
                 color: AppColors.textSecondary,
                 size: 22,
               ),

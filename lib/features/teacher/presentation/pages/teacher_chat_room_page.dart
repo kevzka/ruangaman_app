@@ -6,12 +6,9 @@ import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../features/reports/domain/entities/report.dart';
-import '../../../../shared/widgets/bottom_nav.dart';
+import '../../../../shared/widgets/chat_room_view.dart';
 import '../state/teacher_chat_room_controller.dart';
-import '../widgets/teacher_chat_bubble.dart';
-import '../widgets/teacher_chat_composer_bar.dart';
 import '../widgets/teacher_chat_room_header.dart';
-import '../widgets/teacher_quick_reply_bar.dart';
 
 /// Ruang Chat Guru.
 /// Sumber desain: Figma `antiBully` -> prototype Guru (frame `G6`) dan
@@ -25,10 +22,7 @@ import '../widgets/teacher_quick_reply_bar.dart';
 /// - Perubahan status memakai RPC `teacher_update_report_status`.
 /// - Pesan baru diterima realtime.
 class TeacherChatRoomPage extends StatefulWidget {
-  const TeacherChatRoomPage({
-    super.key,
-    this.ticketCode = 'RA-7K4Q-92XM',
-  });
+  const TeacherChatRoomPage({super.key, this.ticketCode = 'RA-7K4Q-92XM'});
 
   final String ticketCode;
 
@@ -44,7 +38,9 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
   @override
   void initState() {
     super.initState();
-    _controller = TeacherChatRoomController(ReportScope.read(context).repository);
+    _controller = TeacherChatRoomController(
+      ReportScope.read(context).repository,
+    );
     _controller.addListener(_onChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _controller.start(ticketCode: widget.ticketCode);
@@ -113,7 +109,9 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
               const SizedBox(height: AppSpacing.s8),
               Text(
                 message,
-                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: AppSpacing.s24),
               SizedBox(
@@ -135,51 +133,54 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
   }
 
   Future<void> _pickStatus() async {
-    final TeacherChatStatus? picked = await showModalBottomSheet<TeacherChatStatus>(
-      context: context,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const SizedBox(height: AppSpacing.s16),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.s16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.side),
-                child: Text('Ubah status laporan', style: AppTextStyles.h2),
-              ),
-              const SizedBox(height: AppSpacing.s12),
-              for (final TeacherChatStatus option
-                  in TeacherChatStatus.values) ...<Widget>[
-                ListTile(
-                  title: Text(option.label, style: AppTextStyles.body),
-                  trailing: option == _chatStatus()
-                      ? Icon(Icons.check_rounded, color: option.color)
-                      : null,
-                  onTap: () => Navigator.of(context).pop(option),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.s8),
-            ],
+    final TeacherChatStatus? picked =
+        await showModalBottomSheet<TeacherChatStatus>(
+          context: context,
+          backgroundColor: AppColors.white,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
+          builder: (BuildContext context) {
+            return SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const SizedBox(height: AppSpacing.s16),
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.side,
+                    ),
+                    child: Text('Ubah status laporan', style: AppTextStyles.h2),
+                  ),
+                  const SizedBox(height: AppSpacing.s12),
+                  for (final TeacherChatStatus option
+                      in TeacherChatStatus.values) ...<Widget>[
+                    ListTile(
+                      title: Text(option.label, style: AppTextStyles.body),
+                      trailing: option == _chatStatus()
+                          ? Icon(Icons.check_rounded, color: option.color)
+                          : null,
+                      onTap: () => Navigator.of(context).pop(option),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.s8),
+                ],
+              ),
+            );
+          },
         );
-      },
-    );
 
     if (picked == null) return;
 
@@ -259,48 +260,21 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
   Widget build(BuildContext context) {
     final Report? report = _controller.report;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: <Widget>[
-            TeacherChatRoomHeader(
-              ticketCode: report?.ticketCode ?? widget.ticketCode,
-              status: _chatStatus(),
-              studentName: report?.displayStudentName,
-              onBack: () => context.go(AppRoutes.teacher),
-              onStatusTap: _pickStatus,
-              onMenuTap: _showMenu,
-            ),
-            Expanded(child: _buildBody()),
-            TeacherQuickReplyBar(onSelected: _sendMessage),
-            TeacherChatComposerBar(
-              controller: _composerController,
-              onSend: () => _sendMessage(_composerController.text),
-            ),
-          ],
-        ),
+    return ChatRoomView(
+      header: TeacherChatRoomHeader(
+        ticketCode: report?.ticketCode ?? widget.ticketCode,
+        status: _chatStatus(),
+        studentName: report?.displayStudentName,
+        onBack: () => context.go(AppRoutes.teacher),
+        onStatusTap: _pickStatus,
+        onMenuTap: _showMenu,
       ),
-      bottomNavigationBar: const AppBottomNav(
-        currentIndex: 2,
-        items: AppBottomNav.teacherItems,
-      ),
-    );
-  }
-
-  Widget _buildBody() {
-    if (_controller.isLoading && _controller.report == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (_controller.report == null) {
-      return _buildNotFound();
-    }
-
-    final List<ReportMessage> messages = _controller.messages;
-    if (messages.isEmpty) {
-      return Center(
+      scrollController: _scrollController,
+      messages: _controller.messages,
+      isLoading: _controller.isLoading && report == null,
+      isNotFound: report == null,
+      isTeacherView: true,
+      emptyState: Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.s24),
           child: Text(
@@ -309,25 +283,19 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
             style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
           ),
         ),
-      );
-    }
-
-    return ListView(
-      controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.s16,
-        AppSpacing.s12,
-        AppSpacing.s16,
-        AppSpacing.s12,
       ),
-      children: <Widget>[
-        for (final ReportMessage message in messages)
-          TeacherChatBubble(
-            text: message.content,
-            isFromTeacher: message.isFromTeacher,
-            senderName: message.displaySenderName,
-          ),
+      notFoundState: _buildNotFound(),
+      quickReplyLabels: const <String>[
+        'Terima kasih',
+        'Kamu aman di sini',
+        'Ceritakan lebih lanjut',
+        'Bisa bertemu langsung',
       ],
+      onQuickReplySelected: _sendMessage,
+      composerController: _composerController,
+      onSend: () => _sendMessage(_composerController.text),
+      messageTopPadding: AppSpacing.s12,
+      useSafeArea: true,
     );
   }
 
@@ -350,7 +318,9 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
               _controller.errorMessage ??
                   'Laporan tidak tersedia atau sudah ditangani guru lain.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: AppSpacing.s24),
             SizedBox(

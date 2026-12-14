@@ -137,11 +137,30 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
         AppSpacing.s24,
       ),
       children: <Widget>[
-        ProfileAvatar(initials: _initials),
-        const SizedBox(height: AppSpacing.s12),
-        Text(_fullName, style: AppTextStyles.h3.copyWith(fontSize: 18)),
-        const SizedBox(height: 2),
-        Text(_classLine, style: AppTextStyles.small.copyWith(fontSize: 13)),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            ProfileAvatar(initials: _initials),
+            const SizedBox(width: AppSpacing.s16),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    _fullName,
+                    style: AppTextStyles.h3.copyWith(fontSize: 18),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _classLine,
+                    style: AppTextStyles.small.copyWith(fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpacing.s16),
         const ProfileMenuRow(label: 'Status Akun', value: 'Aktif'),
         const SizedBox(height: AppSpacing.s12),
@@ -213,7 +232,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     _showInfoSheet(
       'Bantuan',
       'Hubungi guru atau wali kelasmu bila kamu membutuhkan bantuan '
-      'mengenai cara menggunakan aplikasi RuangAman.',
+          'mengenai cara menggunakan aplikasi RuangAman.',
     );
   }
 
@@ -221,7 +240,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
     _showInfoSheet(
       'Tentang RuangAman',
       'RuangAman adalah ruang aman untuk melapor dan berbagi setiap '
-      'perundungan yang kamu alami atau lihat di sekolah.',
+          'perundungan yang kamu alami atau lihat di sekolah.',
     );
   }
 
@@ -230,7 +249,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
       context: context,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) {
         return Padding(
@@ -243,7 +264,9 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
               const SizedBox(height: AppSpacing.s8),
               Text(
                 message,
-                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),

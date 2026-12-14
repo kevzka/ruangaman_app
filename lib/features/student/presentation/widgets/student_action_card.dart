@@ -10,18 +10,18 @@ class StudentActionCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
-    required this.icon,
-    required this.iconBackground,
-    required this.iconColor,
+    this.icon,
+    this.iconBackground,
+    this.iconColor,
     this.trailing,
     this.onTap,
   });
 
   final String title;
   final String subtitle;
-  final IconData icon;
-  final Color iconBackground;
-  final Color iconColor;
+  final IconData? icon;
+  final Color? iconBackground;
+  final Color? iconColor;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -44,16 +44,22 @@ class StudentActionCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: iconBackground,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
+                if (icon != null ||
+                    iconBackground != null ||
+                    iconColor != null) ...[
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: iconBackground,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                    ),
+                    child: icon != null
+                        ? Icon(icon, size: 24, color: iconColor)
+                        : null,
                   ),
-                  child: Icon(icon, size: 24, color: iconColor),
-                ),
-                const SizedBox(width: AppSpacing.s16),
+                  const SizedBox(width: AppSpacing.s16),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

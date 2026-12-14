@@ -51,6 +51,7 @@ void main() {
     expect(find.text('Profil'), findsNWidgets(2));
     expect(find.text('Rina Hartati, S.Pd.'), findsOneWidget);
     expect(find.text('RH'), findsOneWidget);
+    expect(find.text('SMP Nusantara 01'), findsOneWidget);
 
     // Tiga baris menu dalam satu kartu.
     expect(find.text('Notifikasi laporan'), findsOneWidget);
@@ -58,7 +59,7 @@ void main() {
     expect(find.text('Bantuan & panduan'), findsOneWidget);
 
     // CTA keluar.
-    expect(find.text('Keluar'), findsOneWidget);
+    expect(find.text('Keluar Akun'), findsOneWidget);
   });
 
   testWidgets('bottom nav guru memakai preset Pesan dan tab Profil aktif', (

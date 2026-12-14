@@ -211,6 +211,7 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
       builder: (BuildContext sheetContext) {
         return ReportLocationSheet(
           options: kReportLocationOptions,
+          selectedOption: _controller.location,
           onSelected: (ReportLocation location) {
             Navigator.of(sheetContext).pop();
             _controller.selectLocation(location);

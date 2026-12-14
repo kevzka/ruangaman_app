@@ -376,19 +376,21 @@ class ReportLocationSheet extends StatelessWidget {
     super.key,
     required this.options,
     required this.onSelected,
+    this.selectedOption, // Tambahkan ini
   });
 
   final List<ReportLocation> options;
   final ValueChanged<ReportLocation> onSelected;
+  final ReportLocation? selectedOption;
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s24,
+          0,
           AppSpacing.s12,
-          AppSpacing.s24,
+          0,
           AppSpacing.s24,
         ),
         child: Column(
@@ -406,23 +408,34 @@ class ReportLocationSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.s24),
-            Text('Pilih lokasi atau platform', style: AppTextStyles.h2),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
+              child: Text('Pilih lokasi atau platform', style: AppTextStyles.h2),
+            ),
             const SizedBox(height: AppSpacing.s12),
             Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: <Widget>[
-                  for (final ReportLocation option in options)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(option.label, style: AppTextStyles.body),
-                      trailing: const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: AppColors.textSecondary,
+              child: RadioGroup<ReportLocation>(
+                groupValue: selectedOption,
+                onChanged: (ReportLocation? value) {
+                  if (value != null) {
+                    onSelected(value);
+                  }
+                },
+                child: ListView(
+                  shrinkWrap: true,
+                  children: <Widget>[
+                    for (final ReportLocation option in options)
+                      RadioListTile<ReportLocation>(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s24,
+                        ),
+                        value: option,
+                        activeColor: AppColors.primary,
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        title: Text(option.label, style: AppTextStyles.body),
                       ),
-                      onTap: () => onSelected(option),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.s16),

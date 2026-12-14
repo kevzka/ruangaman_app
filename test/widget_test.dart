@@ -228,10 +228,7 @@ void main() {
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Email/nomor HP atau kata sandi salah.'),
-      findsOneWidget,
-    );
+    expect(find.text('Email/nomor HP atau kata sandi salah.'), findsOneWidget);
   });
 
   testWidgets('login berhasil mengarahkan ke halaman sesuai role', (
@@ -310,63 +307,65 @@ void main() {
     expect(find.text('Kirim secara anonim'), findsNothing);
   });
 
-  testWidgets('ruang chat baru membuat laporan di database saat pesan pertama dikirim', (
-    WidgetTester tester,
-  ) async {
-    final FakeReportRepository reportRepository = FakeReportRepository(
-      createdReport: buildReport(ticketCode: 'RA-ABCD-1234'),
-    );
-    await tester.pumpWidget(
-      await buildTestApp(
-        account: studentBudi,
-        reportRepository: reportRepository,
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'ruang chat baru membuat laporan di database saat pesan pertama dikirim',
+    (WidgetTester tester) async {
+      final FakeReportRepository reportRepository = FakeReportRepository(
+        createdReport: buildReport(ticketCode: 'RA-ABCD-1234'),
+      );
+      await tester.pumpWidget(
+        await buildTestApp(
+          account: studentBudi,
+          reportRepository: reportRepository,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Chat dengan Guru'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Mulai Chat Baru'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Chat dengan Guru'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mulai Chat Baru'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Aku mau cerita dulu'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Aku mau cerita dulu'));
+      await tester.pumpAndSettle();
 
-    expect(reportRepository.createdReportTitle, 'Aku mau cerita dulu');
-    expect(reportRepository.lastMessageContent, 'Aku mau cerita dulu');
-    expect(find.text('RA-ABCD-1234'), findsOneWidget);
-    // Panel inline disembunyikan setelah laporan terbentuk.
-    expect(find.text('Topik (opsional)'), findsNothing);
-  });
+      expect(reportRepository.createdReportTitle, 'Aku mau cerita dulu');
+      expect(reportRepository.lastMessageContent, 'Aku mau cerita dulu');
+      expect(find.text('RA-ABCD-1234'), findsOneWidget);
+      // Panel inline disembunyikan setelah laporan terbentuk.
+      expect(find.text('Topik (opsional)'), findsNothing);
+    },
+  );
 
-  testWidgets('S5 memvalidasi kode tiket ke database sebelum membuka ruang chat', (
-    WidgetTester tester,
-  ) async {
-    final FakeReportRepository reportRepository = FakeReportRepository(
-      reports: <Report>[buildReport(ticketCode: 'RA-7K4Q-92XM')],
-    );
-    await tester.pumpWidget(
-      await buildTestApp(
-        account: studentBudi,
-        reportRepository: reportRepository,
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'S5 memvalidasi kode tiket ke database sebelum membuka ruang chat',
+    (WidgetTester tester) async {
+      final FakeReportRepository reportRepository = FakeReportRepository(
+        reports: <Report>[buildReport(ticketCode: 'RA-7K4Q-92XM')],
+      );
+      await tester.pumpWidget(
+        await buildTestApp(
+          account: studentBudi,
+          reportRepository: reportRepository,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Chat dengan Guru'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Chat dengan Guru'));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'RA-7K4Q-92XM'),
-      'RA-7K4Q-92XM',
-    );
-    await tester.tap(find.text('Lanjut'));
-    await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'RA-7K4Q-92XM'),
+        'RA-7K4Q-92XM',
+      );
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
 
-    expect(reportRepository.lastTicketCode, 'RA-7K4Q-92XM');
-    expect(find.text('Guru'), findsOneWidget);
-    expect(find.text('Mulai cerita di sini'), findsOneWidget);
-  });
+      expect(reportRepository.lastTicketCode, 'RA-7K4Q-92XM');
+      expect(find.text('Guru'), findsOneWidget);
+      expect(find.text('Mulai cerita di sini'), findsOneWidget);
+    },
+  );
 
   testWidgets('S5 menampilkan pesan error saat kode tiket tidak valid', (
     WidgetTester tester,
@@ -441,6 +440,14 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Halo, terima kasih sudah menghubungi.'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Text &&
+            RegExp(r'^\d{2}:\d{2}$').hasMatch(widget.data ?? ''),
+      ),
+      findsNWidgets(2),
+    );
     expect(find.text('Bantuan sekarang'), findsOneWidget);
     expect(find.text('Tulis pesanmu di sini...'), findsOneWidget);
   });

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../app/di/auth_scope.dart';
 import '../../../../app/router/app_router.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../shared/widgets/bottom_nav.dart';
 import '../widgets/student_action_card.dart';
@@ -23,12 +21,6 @@ class StudentHomePage extends StatefulWidget {
 }
 
 class _StudentHomePageState extends State<StudentHomePage> {
-  Future<void> _signOut() async {
-    await AuthScope.read(context).signOut();
-    if (!mounted) return;
-    context.go(AppRoutes.role);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -75,33 +67,16 @@ class _StudentHomePageState extends State<StudentHomePage> {
           StudentActionCard(
             title: 'Cek Status Tiket',
             subtitle: 'Lihat perkembangan laporanmu',
-            icon: Icons.keyboard_arrow_down_rounded,
-            iconBackground: AppColors.white,
-            iconColor: AppColors.textSecondary,
             trailing: const Icon(
               Icons.keyboard_arrow_down_rounded,
               color: AppColors.textSecondary,
-              size: 22,
+              size: 28,
             ),
             onTap: () => context.go(AppRoutes.studentTicketStatus),
           ),
           const SizedBox(height: AppSpacing.s16),
           const StudentEmergencyNotice(),
           const SizedBox(height: AppSpacing.s16),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _signOut,
-              icon: const Icon(Icons.logout_rounded, size: 18),
-              label: const Text('Keluar'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.textSecondary,
-                textStyle: AppTextStyles.small.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );

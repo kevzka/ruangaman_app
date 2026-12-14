@@ -7,10 +7,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../features/reports/domain/entities/report.dart';
 import '../../../../features/reports/presentation/state/chat_room_controller.dart';
-import '../widgets/chat_composer_bar.dart';
-import '../widgets/chat_message_bubble.dart';
-import '../widgets/chat_quick_reply_bar.dart';
 import '../widgets/chat_room_header.dart';
+import '../../../../shared/widgets/chat_room_view.dart';
 
 /// Halaman "Ruang Chat" siswa (S6).
 /// Sumber desain: Figma `13 Prototype Student App` -> `S6 CHAT - Ruang Chat
@@ -158,69 +156,36 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
     final Report? report = _controller.report;
     final ChatTicketStatus status = _statusFor(report);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: <Widget>[
-          ChatRoomHeader(
-            ticketCode:
-                report?.ticketCode ??
-                (widget.isNewChat ? 'Laporan baru' : widget.ticketCode),
-            status: status,
-            onBack: () => {
-              if (context.canPop())
-                {context.pop()}
-              else
-                {
-                  context.go(AppRoutes.studentChat), // Arahkan ke halaman utama/beranda
-                },
-            },
-          ),
-          Expanded(child: _buildBody(report)),
-          ChatQuickReplyBar(onSelected: _sendMessage),
-          ChatComposerBar(
-            controller: _composerController,
-            onSend: () => _sendMessage(_composerController.text),
-            isSending: _controller.isSending,
-          ),
-        ],
+    return ChatRoomView(
+      header: ChatRoomHeader(
+        ticketCode:
+            report?.ticketCode ??
+            (widget.isNewChat ? 'Laporan baru' : widget.ticketCode),
+        status: status,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(AppRoutes.studentChat);
+          }
+        },
       ),
-    );
-  }
-
-  Widget _buildBody(Report? report) {
-    if (_controller.isLoading && report == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (report == null && !_controller.isNewChat) {
-      return _buildNotFound();
-    }
-
-    final List<ReportMessage> messages = _controller.messages;
-    if (messages.isEmpty) {
-      return const _ChatEmptyState();
-    }
-
-    return ListView(
-      controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.s16,
-        AppSpacing.s8,
-        AppSpacing.s16,
-        AppSpacing.s8,
-      ),
-      children: <Widget>[
-        for (final ReportMessage message in messages)
-          ChatMessageBubble(
-            text: message.content,
-            isFromTeacher: message.isFromTeacher,
-            senderName: message.displaySenderName,
-            deliveryStatus: message.isFromTeacher
-                ? null
-                : message.deliveryStatus,
-          ),
+      scrollController: _scrollController,
+      messages: _controller.messages,
+      isLoading: _controller.isLoading && report == null,
+      isNotFound: report == null && !_controller.isNewChat,
+      isTeacherView: false,
+      emptyState: const _ChatEmptyState(),
+      notFoundState: _buildNotFound(),
+      quickReplyLabels: const <String>[
+        'Bantuan sekarang',
+        'Aku mau cerita dulu',
+        'Apakah identitasku aman?',
+        'Terima kasih, Bu',
       ],
+      onQuickReplySelected: _sendMessage,
+      composerController: _composerController,
+      onSend: () => _sendMessage(_composerController.text),
     );
   }
 

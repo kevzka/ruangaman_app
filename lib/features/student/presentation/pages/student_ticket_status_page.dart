@@ -90,7 +90,7 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
         ),
       ),
       bottomNavigationBar: const AppBottomNav(
-        currentIndex: 1, // Laporan
+        currentIndex: null, // Laporan
       ),
     );
   }

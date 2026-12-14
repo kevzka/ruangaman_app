@@ -15,10 +15,10 @@ import '../widgets/teacher_profile_row.dart';
 /// (`16:641`, 360 x 800).
 ///
 /// Isi halaman:
-/// - Header "Profil".
-/// - Avatar inisial (pill), nama lengkap, jabatan, dan nama sekolah.
-/// - Kartu menu: "Notifikasi laporan", "Keamanan akun", "Bantuan & panduan".
-/// - CTA "Keluar" (outline merah).
+/// - Header "Profil" dengan subjudul peran.
+/// - Avatar inisial, nama lengkap, jabatan, dan nama sekolah.
+/// - Menu: "Notifikasi laporan", "Keamanan akun", dan "Bantuan & panduan".
+/// - CTA "Keluar Akun" (outline merah).
 class TeacherProfilePage extends StatefulWidget {
   const TeacherProfilePage({super.key});
 
@@ -27,158 +27,13 @@ class TeacherProfilePage extends StatefulWidget {
 }
 
 class _TeacherProfilePageState extends State<TeacherProfilePage> {
-  @override
-  Widget build(BuildContext context) {
-    final account = AuthScope.read(context).account;
-
-    final String fullName = account?.fullName.trim().isNotEmpty == true
-        ? account!.fullName.trim()
-        : AppConfig.teacherLabel;
-
-    return Scaffold(
-      backgroundColor: AppColors.backgroundMint,
-      body: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.side,
-            AppSpacing.s16,
-            AppSpacing.side,
-            AppSpacing.s24,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text('Profil', style: AppTextStyles.h1),
-              const SizedBox(height: AppSpacing.s16),
-              Center(child: _buildAvatar(_initials(fullName))),
-              const SizedBox(height: AppSpacing.s12),
-              Center(
-                child: Text(
-                  fullName,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.h2,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.s8),
-              Center(
-                child: Text(
-                  AppConfig.teacherJobTitle,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.body.copyWith(
-                    fontSize: 16,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.s8),
-              Center(
-                child: Text(
-                  AppConfig.defaultSchoolName,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.body.copyWith(
-                    fontSize: 15,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.s16),
-              _buildMenuCard(),
-              const SizedBox(height: AppSpacing.s16),
-              _buildSignOutButton(),
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: const AppBottomNav(
-        currentIndex: 3, // Profil
-        items: AppBottomNav.teacherItems,
-      ),
-    );
+  String get _fullName {
+    final String name = AuthScope.read(context).account?.fullName.trim() ?? '';
+    return name.isEmpty ? AppConfig.teacherLabel : name;
   }
 
-  Widget _buildAvatar(String initials) {
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE4ECF4),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Text(
-        initials,
-        style: AppTextStyles.h2.copyWith(
-          fontSize: 24,
-          color: const Color(0xFF3E6A99),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMenuCard() {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: const Color(0xFFE6EAF0)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: <Widget>[
-          TeacherProfileRow(
-            label: 'Notifikasi laporan',
-            onTap: () => context.go(AppRoutes.teacherProfileNotifications),
-          ),
-          const Divider(height: 1, color: Color(0xFFE6EAF0)),
-          TeacherProfileRow(
-            label: 'Keamanan akun',
-            onTap: () => context.go(AppRoutes.teacherProfileSecurity),
-          ),
-          const Divider(height: 1, color: Color(0xFFE6EAF0)),
-          TeacherProfileRow(
-            label: 'Bantuan & panduan',
-            onTap: () => context.go(AppRoutes.teacherProfileHelp),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSignOutButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: OutlinedButton(
-        onPressed: _signOut,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.danger,
-          side: const BorderSide(color: AppColors.danger),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.bigButton),
-          ),
-        ),
-        child: Text(
-          'Keluar',
-          style: AppTextStyles.h2.copyWith(
-            fontSize: 18,
-            color: AppColors.danger,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _signOut() async {
-    await AuthScope.read(context).signOut();
-    if (!mounted) return;
-    context.go(AppRoutes.role);
-  }
-
-  /// Inisial nama untuk avatar: dua huruf pertama.
-  String _initials(String fullName) {
-    final List<String> parts = fullName
+  String get _initials {
+    final List<String> parts = _fullName
         .split(RegExp(r'\s+'))
         .where((String part) => part.isNotEmpty)
         .toList();
@@ -188,5 +43,157 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
     }
     return (parts.first.substring(0, 1) + parts[1].substring(0, 1))
         .toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            _buildHeader(),
+            Expanded(child: _buildBody()),
+          ],
+        ),
+      ),
+      bottomNavigationBar: const AppBottomNav(
+        currentIndex: 3, // Profil
+        items: AppBottomNav.teacherItems,
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      color: AppColors.white,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.side,
+        AppSpacing.s12,
+        AppSpacing.side,
+        AppSpacing.s12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('Profil', style: AppTextStyles.h1),
+          const SizedBox(height: AppSpacing.s4),
+          Text(
+            AppConfig.teacherLabel,
+            style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.side,
+        AppSpacing.s16,
+        AppSpacing.side,
+        AppSpacing.s24,
+      ),
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: <Widget>[
+            _buildAvatar(),
+            const SizedBox(width: AppSpacing.s16),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    _fullName,
+                    style: AppTextStyles.h3.copyWith(fontSize: 18),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    AppConfig.teacherJobTitle,
+                    style: AppTextStyles.small.copyWith(fontSize: 13),
+                  ),
+                  Text(
+                    AppConfig.defaultSchoolName,
+                    style: AppTextStyles.small.copyWith(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.s16),
+        TeacherProfileRow(
+          label: 'Notifikasi laporan',
+          onTap: () => context.go(AppRoutes.teacherProfileNotifications),
+        ),
+        const SizedBox(height: AppSpacing.s12),
+        TeacherProfileRow(
+          label: 'Keamanan akun',
+          onTap: () => context.go(AppRoutes.teacherProfileSecurity),
+        ),
+        const SizedBox(height: AppSpacing.s12),
+        TeacherProfileRow(
+          label: 'Bantuan & panduan',
+          onTap: () => context.go(AppRoutes.teacherProfileHelp),
+        ),
+        const SizedBox(height: AppSpacing.s16),
+        _buildSignOutButton(),
+      ],
+    );
+  }
+
+  Widget _buildAvatar() {
+    return Container(
+      width: 72,
+      height: 72,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: Color(0xFF3E6A99),
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        _initials,
+        style: AppTextStyles.body.copyWith(
+          fontSize: 24,
+          fontWeight: FontWeight.w600,
+          color: AppColors.white,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSignOutButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: OutlinedButton(
+        onPressed: _signOut,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.danger,
+          side: const BorderSide(color: AppColors.danger),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+          ),
+        ),
+        child: Text(
+          'Keluar Akun',
+          style: AppTextStyles.button.copyWith(color: AppColors.danger),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _signOut() async {
+    await AuthScope.read(context).signOut();
+    if (!mounted) return;
+    context.go(AppRoutes.role);
   }
 }

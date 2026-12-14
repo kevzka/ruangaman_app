@@ -87,44 +87,30 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
 
     return Container(
       width: double.infinity,
-      color: AppColors.white,
+      color: AppColors.backgroundMint,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.side,
-        AppSpacing.s12,
+        AppSpacing.s16,
         AppSpacing.side,
-        AppSpacing.s12,
+        AppSpacing.s16,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          if (allRead)
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.s8),
-              child: IconButton(
-                onPressed: () => context.go(AppRoutes.teacher),
-                icon: const Icon(Icons.arrow_back_rounded),
-                color: AppColors.text,
-                tooltip: 'Kembali ke Beranda',
-                constraints: const BoxConstraints(
-                  minWidth: 44,
-                  minHeight: 44,
-                ),
-              ),
-            ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
                   'Pesan',
-                  style: AppTextStyles.h3.copyWith(fontSize: 18),
+                  style: AppTextStyles.h1,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.s4),
                 Text(
                   allRead
                       ? 'Semua pesan sudah dibaca'
                       : '$unread percakapan belum dibaca',
-                  style: AppTextStyles.small.copyWith(
+                  style: AppTextStyles.body.copyWith(
                     color: AppColors.textSecondary,
                   ),
                 ),

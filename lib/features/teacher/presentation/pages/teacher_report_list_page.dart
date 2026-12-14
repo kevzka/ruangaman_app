@@ -93,12 +93,7 @@ class _TeacherReportListPageState extends State<TeacherReportListPage> {
           AppSpacing.s24,
         ),
         children: <Widget>[
-          Text('Laporan', style: AppTextStyles.h1),
-          const SizedBox(height: AppSpacing.s4),
-          Text(
-            '${_controller.totalCount} laporan masuk',
-            style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
-          ),
+          _buildHeader(),
           const SizedBox(height: AppSpacing.s16),
           Text('Cari kode tiket', style: AppTextStyles.h3),
           const SizedBox(height: AppSpacing.s8),
@@ -127,6 +122,20 @@ class _TeacherReportListPageState extends State<TeacherReportListPage> {
             ],
         ],
       ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text('Laporan', style: AppTextStyles.h1),
+        const SizedBox(height: AppSpacing.s4),
+        Text(
+          '${_controller.totalCount} laporan masuk',
+          style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+        ),
+      ],
     );
   }
 
