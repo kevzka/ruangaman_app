@@ -78,13 +78,13 @@ class AppBottomNav extends StatelessWidget {
 
     switch (index) {
       case 0:
-        context.go(AppRoutes.student);
+        context.push(AppRoutes.student);
       case 1:
-        context.go(AppRoutes.studentReportList);
+        context.push(AppRoutes.studentReportList);
       case 2:
-        context.go(AppRoutes.studentChatList);
+        context.push(AppRoutes.studentChatList);
       default:
-        context.go(AppRoutes.studentProfile);
+        context.push(AppRoutes.studentProfile);
     }
   }
 

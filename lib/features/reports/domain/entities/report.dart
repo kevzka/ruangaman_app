@@ -16,13 +16,15 @@ String localizeAnonymousLabel(String? raw) {
   return raw;
 }
 
-/// Status lifecycle sebuah laporan (cerminan enum `report_status`).
+/// Status lifecycle sebuah laporan (cerminan enum `report_status` DB).
+///
+/// Database hanya menerima tiga nilai ini. Kondisi "sudah diklaim guru"
+/// BUKAN bagian dari status — kondisi itu direpresentasikan oleh kolom
+/// `is_claimed` pada [Report.isClaimed], terpisah dari status.
 enum ReportStatus {
   open('open'),
-  claimed('claimed'),
   inProgress('in_progress'),
-  resolved('resolved'),
-  closed('closed');
+  resolved('resolved');
 
   const ReportStatus(this.value);
 
@@ -31,14 +33,10 @@ enum ReportStatus {
 
   static ReportStatus fromValue(String? raw) {
     switch (raw) {
-      case 'claimed':
-        return ReportStatus.claimed;
       case 'in_progress':
         return ReportStatus.inProgress;
       case 'resolved':
         return ReportStatus.resolved;
-      case 'closed':
-        return ReportStatus.closed;
       default:
         return ReportStatus.open;
     }
@@ -49,21 +47,37 @@ enum ReportStatus {
     switch (this) {
       case ReportStatus.open:
         return 'Baru';
-      case ReportStatus.claimed:
       case ReportStatus.inProgress:
         return 'Diproses';
       case ReportStatus.resolved:
-      case ReportStatus.closed:
         return 'Selesai';
     }
   }
 
   /// True bila laporan sudah tidak aktif (tidak perlu balasan lagi).
-  bool get isFinished =>
-      this == ReportStatus.resolved || this == ReportStatus.closed;
+  bool get isFinished => this == ReportStatus.resolved;
+}
 
-  /// True bila guru sudah mengambil alih percakapan.
-  bool get isHandled => this != ReportStatus.open;
+/// Asal pembuatan tiket laporan (cerminan kolom `reports.origin`).
+///
+/// - [form] = tiket dibuat lewat Form Laporan (S2).
+/// - [chat] = tiket dibuat otomatis saat siswa mengirim pesan pertama di
+///   ruang chat (S6).
+enum ReportOrigin {
+  form('form', 'Form Laporan'),
+  chat('chat', 'Chat Langsung');
+
+  const ReportOrigin(this.value, this.label);
+
+  /// Nilai yang disimpan di database.
+  final String value;
+
+  /// Label Bahasa Indonesia untuk ditampilkan di UI.
+  final String label;
+
+  static ReportOrigin fromValue(String? raw) {
+    return raw == 'chat' ? ReportOrigin.chat : ReportOrigin.form;
+  }
 }
 
 /// Kategori kejadian yang tersedia (cerminan check constraint DB).
@@ -120,6 +134,8 @@ class Report {
     required this.isStudentAnonymous,
     required this.status,
     required this.createdAt,
+    this.origin = ReportOrigin.form,
+    this.isClaimed = false,
     this.studentName,
     this.teacherName,
     this.assignedTeacherId,
@@ -138,6 +154,15 @@ class Report {
   final bool isStudentAnonymous;
   final ReportStatus status;
   final DateTime createdAt;
+
+  /// Asal pembuatan tiket (form laporan atau chat langsung).
+  final ReportOrigin origin;
+
+  /// True bila ada guru yang sudah mengklaim tiket ini.
+  ///
+  /// Berlaku untuk tiket form maupun chat, dan TERPISAH dari [status]:
+  /// tiket yang sudah diklaim bisa saja masih berstatus `open`.
+  final bool isClaimed;
 
   /// Nama pelapor (sudah dimasking DB menjadi "Anonymous Student" bila anonim).
   final String? studentName;
@@ -166,11 +191,31 @@ class Report {
   /// Nama guru siap tampil (Bahasa Indonesia).
   String get displayTeacherName => localizeAnonymousLabel(teacherName);
 
-  /// True bila guru sudah mengambil alih percakapan.
-  bool get isHandled => status.isHandled;
+  /// True bila guru sudah mengambil alih percakapan (klaim).
+  bool get isHandled => isClaimed;
 
-  /// True bila laporan masih menunggu guru (status open).
-  bool get isOpen => status == ReportStatus.open;
+  /// True bila laporan masih menunggu guru: berstatus `open` dan belum
+  /// diklaim siapa pun.
+  bool get isOpen => status == ReportStatus.open && !isClaimed;
+
+  /// True bila tiket dibuat lewat Form Laporan.
+  bool get isFromForm => origin == ReportOrigin.form;
+
+  /// True bila tiket dibuat lewat Chat Langsung.
+  bool get isFromChat => origin == ReportOrigin.chat;
+
+  /// Label status siap tampil dengan mempertimbangkan klaim guru.
+  ///
+  /// Dengan model baru, tiket yang sudah diklaim tetap berstatus `open`;
+  /// agar tidak tampil sebagai "Baru", labelnya naik menjadi "Diproses".
+  String get displayStatusLabel {
+    if (isClaimed && !status.isFinished) return 'Diproses';
+    return status.label;
+  }
+
+  /// True bila laporan sedang ditangani guru (sudah diklaim) dan belum
+  /// selesai.
+  bool get isInProgress => !status.isFinished && isClaimed;
 
   factory Report.fromRow(Map<String, dynamic> row) {
     return Report(
@@ -181,6 +226,8 @@ class Report {
       category: ReportCategory.fromValue(row['category'] as String?),
       isStudentAnonymous: row['is_student_anonymous'] == true,
       status: ReportStatus.fromValue(row['status'] as String?),
+      origin: ReportOrigin.fromValue(row['origin'] as String?),
+      isClaimed: row['is_claimed'] == true,
       createdAt:
           DateTime.tryParse('${row['created_at'] ?? ''}') ?? DateTime.now(),
       studentName: row['student_name'] as String?,

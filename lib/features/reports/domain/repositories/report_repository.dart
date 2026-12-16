@@ -23,6 +23,7 @@ abstract class ReportRepository {
     String description,
     ReportCategory category,
     bool isAnonymous,
+    ReportOrigin origin,
   });
 
   /// Mencari laporan milik siswa saat ini berdasarkan kode tiket.
@@ -32,7 +33,15 @@ abstract class ReportRepository {
   Future<ReportResult<List<Report>>> myReports();
 
   /// Daftar laporan yang terlihat oleh guru (antrean terbuka + klaim sendiri).
+  ///
+  /// Hanya memuat tiket yang dibuat lewat Form Laporan
+  /// (`origin = 'form'`).
   Future<ReportResult<List<Report>>> teacherReports();
+
+  /// Daftar tiket Chat Langsung yang terlihat guru (`origin = 'chat'`).
+  ///
+  /// Dipakai untuk menghitung antrean chat terpisah pada Beranda Guru.
+  Future<ReportResult<List<Report>>> teacherChatReports();
 
   /// Mencari satu thread guru berdasarkan kode tiket.
   ///
@@ -45,6 +54,13 @@ abstract class ReportRepository {
   /// Mengembalikan thread yang sudah diklaim guru beserta jumlah pesan
   /// siswa yang belum dibalas.
   Future<ReportResult<List<TeacherThreadSummary>>> teacherThreads();
+
+  /// Ringkasan seluruh percakapan yang berasal dari Chat Langsung
+  /// (`origin = 'chat'`), termasuk thread yang belum diklaim guru.
+  ///
+  /// Dipakai oleh halaman "Pesan" guru (G5) agar tiket yang masih
+  /// menunggu klaim tetap terlihat oleh guru.
+  Future<ReportResult<List<TeacherThreadSummary>>> teacherChatThreads();
 
   /// Ambil satu laporan berdasarkan id (dibatasi RLS).
   Future<ReportResult<Report>> reportById(String reportId);
@@ -74,11 +90,20 @@ abstract class ReportRepository {
   /// Stream realtime untuk perubahan laporan.
   Stream<List<Report>> watchReports();
 
+  /// Stream realtime untuk seluruh laporan yang dapat dilihat siswa saat ini.
+  Stream<List<Report>> watchMyReports();
+
   /// Stream realtime untuk ringkasan thread yang ditangani guru.
   ///
   /// Mengembalikan thread yang sudah diklaim guru beserta jumlah pesan
   /// siswa yang belum dibalas.
   Stream<List<TeacherThreadSummary>> watchTeacherThreads();
+
+  /// Stream realtime untuk seluruh percakapan Chat Langsung (G5).
+  Stream<List<TeacherThreadSummary>> watchTeacherChatThreads();
+
+  /// Stream realtime untuk daftar ticket Chat Langsung yang terlihat guru.
+  Stream<List<Report>> watchTeacherChatReports();
 
   /// Stream realtime untuk pesan pada satu percakapan.
   Stream<List<ReportMessage>> watchMessages(String reportId);

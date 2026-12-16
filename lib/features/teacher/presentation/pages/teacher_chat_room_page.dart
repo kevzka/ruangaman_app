@@ -232,16 +232,11 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
   TeacherChatStatus _chatStatus() {
     final Report? report = _controller.report;
     if (report == null) return TeacherChatStatus.baru;
-    switch (report.status) {
-      case ReportStatus.open:
-        return TeacherChatStatus.baru;
-      case ReportStatus.claimed:
-      case ReportStatus.inProgress:
-        return TeacherChatStatus.diproses;
-      case ReportStatus.resolved:
-      case ReportStatus.closed:
-        return TeacherChatStatus.selesai;
+    if (report.status.isFinished) return TeacherChatStatus.selesai;
+    if (report.isClaimed || report.status == ReportStatus.inProgress) {
+      return TeacherChatStatus.diproses;
     }
+    return TeacherChatStatus.baru;
   }
 
   /// Pemetaan badge prototype ke status database.

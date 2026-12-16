@@ -67,11 +67,11 @@ void main() {
     expect(find.text('Perundungan di kelas'), findsOneWidget);
     expect(find.text('Perundungan di koridor'), findsOneWidget);
     expect(find.text('Bullying online'), findsOneWidget);
-    expect(find.text('Diproses'), findsOneWidget);
-    expect(find.text('Selesai'), findsOneWidget);
-    expect(find.text('Baru'), findsOneWidget);
+    expect(find.text('Diproses'), findsNWidgets(2));
+    expect(find.text('Selesai'), findsNWidgets(2));
+    expect(find.text('Baru'), findsNWidgets(2));
     expect(find.text('Kode tiket RA-7K4Q-92XM'), findsOneWidget);
-    expect(find.text('Status laporan diubah menjadi Diproses.'), findsOneWidget);
+    expect(find.text('Guru sudah menangani laporanmu.'), findsOneWidget);
     expect(find.text('Status laporan diubah menjadi Selesai.'), findsOneWidget);
     expect(
       find.text('Laporan baru dikirim, menunggu ditinjau.'),
@@ -79,8 +79,16 @@ void main() {
     );
 
     // Blok bantuan.
+    await tester.scrollUntilVisible(
+      find.text('Butuh bantuan?'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Butuh bantuan?'), findsOneWidget);
-    expect(find.text('Hubungi guru kapan pun lewat menu Chat.'), findsOneWidget);
+    expect(
+      find.text('Hubungi guru kapan pun lewat menu Chat.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('halaman menampilkan state kosong bila tidak ada laporan', (
@@ -100,14 +108,55 @@ void main() {
     expect(find.text('0 laporan yang kamu kirim'), findsOneWidget);
   });
 
+  testWidgets('pencarian dan filter status membatasi daftar laporan', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildReport(
+          id: 'r1',
+          ticketCode: 'RA-7K4Q-92XM',
+          title: 'Laporan baru',
+        ),
+        buildReport(
+          id: 'r2',
+          ticketCode: 'RA-2M8X-11KD',
+          title: 'Laporan selesai',
+          status: ReportStatus.resolved,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(home: StudentReportListPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'ra-7k4q');
+    await tester.pumpAndSettle();
+    expect(find.text('Laporan baru'), findsOneWidget);
+    expect(find.text('Laporan selesai'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selesai').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Laporan selesai'), findsOneWidget);
+    expect(find.text('Laporan baru'), findsNothing);
+  });
+
   test('controller memuat laporan dari repository', () async {
     final FakeReportRepository repository = FakeReportRepository(
       reports: <Report>[
         buildReport(id: 'r1', ticketCode: 'RA-1', title: 'Laporan satu'),
       ],
     );
-    final StudentReportListController controller =
-        StudentReportListController(repository);
+    final StudentReportListController controller = StudentReportListController(
+      repository,
+    );
 
     await controller.start();
 

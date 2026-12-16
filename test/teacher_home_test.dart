@@ -11,8 +11,10 @@ Report buildTeacherReport({
   required String id,
   required String ticketCode,
   ReportStatus status = ReportStatus.open,
+  bool isClaimed = false,
   String? studentName,
   DateTime? createdAt,
+  ReportOrigin origin = ReportOrigin.form,
 }) {
   return Report(
     id: id,
@@ -22,6 +24,8 @@ Report buildTeacherReport({
     category: ReportCategory.perundungan,
     isStudentAnonymous: true,
     status: status,
+    isClaimed: isClaimed,
+    origin: origin,
     createdAt: createdAt ?? DateTime.now(),
     studentName: studentName ?? 'Siswa Anonim',
   );
@@ -38,7 +42,8 @@ void main() {
         buildTeacherReport(
           id: 'r3',
           ticketCode: 'RA-0000-0003',
-          status: ReportStatus.claimed,
+          status: ReportStatus.open,
+          isClaimed: true,
         ),
       ],
     );
@@ -51,11 +56,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Dua laporan open tampil pada blok "Perlu ditindaklanjuti".
+    // Dua laporan open dari Form Laporan tampil pada blok
+    // "Perlu ditindaklanjuti".
     expect(find.text('RA-0000-0001'), findsOneWidget);
     expect(find.text('RA-0000-0002'), findsOneWidget);
-    // Laporan yang sudah diklaim tidak masuk antrean, hanya di thread.
-    expect(find.text('RA-0000-0003'), findsOneWidget);
+    // Ticket Form Laporan yang sudah diklaim tidak masuk antrean; ticket
+    // tersebut ditangani di halaman "Laporan" (G3), bukan di Beranda.
+    expect(find.text('RA-0000-0003'), findsNothing);
 
     // Statistik memakai data nyata: 2 baru, 1 sedang diproses.
     expect(find.text('2'), findsOneWidget);
@@ -72,7 +79,9 @@ void main() {
         buildTeacherReport(
           id: 'r1',
           ticketCode: 'RA-0000-0001',
-          status: ReportStatus.claimed,
+          status: ReportStatus.open,
+          isClaimed: true,
+          origin: ReportOrigin.chat,
         ),
       ],
       messageList: <ReportMessage>[
@@ -114,7 +123,9 @@ void main() {
         buildTeacherReport(
           id: 'r1',
           ticketCode: 'RA-0000-0001',
-          status: ReportStatus.claimed,
+          status: ReportStatus.open,
+          isClaimed: true,
+          origin: ReportOrigin.chat,
         ),
       ],
       messageList: <ReportMessage>[
@@ -161,6 +172,8 @@ void main() {
           id: 'r2',
           ticketCode: 'RA-0000-0002',
           status: ReportStatus.inProgress,
+          isClaimed: true,
+          origin: ReportOrigin.chat,
         ),
       ],
     );
@@ -173,6 +186,32 @@ void main() {
     expect(controller.inProgressCount, 1);
     expect(controller.threads.length, 1);
     expect(controller.threads.first.ticketCode, 'RA-0000-0002');
+
+    controller.dispose();
+  });
+
+  test('chat langsung yang belum diklaim masuk antrean chat terpisah', () async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildTeacherReport(
+          id: 'r1',
+          ticketCode: 'RA-0000-0001',
+          origin: ReportOrigin.chat,
+        ),
+        buildTeacherReport(id: 'r2', ticketCode: 'RA-0000-0002'),
+      ],
+    );
+
+    final TeacherHomeController controller = TeacherHomeController(repository);
+    await controller.start();
+
+    // Antrean form tidak memuat ticket chat.
+    expect(controller.queue.length, 1);
+    expect(controller.queue.first.ticketCode, 'RA-0000-0002');
+    // Antrean chat memuat ticket chat yang belum ada guru yang klaim.
+    expect(controller.chatQueue.length, 1);
+    expect(controller.chatQueue.first.ticketCode, 'RA-0000-0001');
+    expect(controller.newChatCount, 1);
 
     controller.dispose();
   });

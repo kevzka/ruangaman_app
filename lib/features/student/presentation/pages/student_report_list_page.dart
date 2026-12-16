@@ -33,6 +33,7 @@ class StudentReportListPage extends StatefulWidget {
 
 class _StudentReportListPageState extends State<StudentReportListPage> {
   late final StudentReportListController _controller;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -52,6 +53,7 @@ class _StudentReportListPageState extends State<StudentReportListPage> {
   void dispose() {
     _controller.removeListener(_onChanged);
     _controller.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -96,10 +98,7 @@ class _StudentReportListPageState extends State<StudentReportListPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            'Laporan Saya',
-            style: AppTextStyles.h3.copyWith(fontSize: 18),
-          ),
+          Text('Laporan Saya', style: AppTextStyles.h3.copyWith(fontSize: 18)),
           const SizedBox(height: 2),
           Text(
             '${_controller.reportCount} laporan yang kamu kirim',
@@ -119,46 +118,83 @@ class _StudentReportListPageState extends State<StudentReportListPage> {
       return _buildErrorState();
     }
 
-    if (_controller.reports.isEmpty) {
-      return _buildEmptyState();
-    }
+    final List<Report> reports = _controller.reports;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.side,
-        AppSpacing.s16,
-        AppSpacing.side,
-        AppSpacing.s24,
-      ),
-      children: <Widget>[
-        for (final Report report in _controller.reports) ...<Widget>[
-          StudentReportCard(
-            title: report.title,
-            ticketCode: report.ticketCode,
-            statusLabel: report.status.label,
-            statusMessage: _statusMessage(report.status),
-            onTap: () => _openReport(report),
+    return RefreshIndicator(
+      onRefresh: _controller.refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.side,
+          AppSpacing.s16,
+          AppSpacing.side,
+          AppSpacing.s24,
+        ),
+        children: <Widget>[
+          Text('Cari kode tiket', style: AppTextStyles.h3),
+          const SizedBox(height: AppSpacing.s8),
+          TextField(
+            controller: _searchController,
+            onChanged: _controller.setQuery,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(hintText: 'RA-XXXX-XXXX'),
           ),
-          const SizedBox(height: AppSpacing.s12),
+          const SizedBox(height: AppSpacing.s16),
+          _buildFilterRow(),
+          const SizedBox(height: AppSpacing.s16),
+          if (_controller.reportCount == 0)
+            _buildEmptyState()
+          else if (reports.isEmpty)
+            _buildNoMatchingReports()
+          else ...<Widget>[
+            for (final Report report in reports) ...<Widget>[
+              StudentReportCard(
+                title: report.title,
+                ticketCode: report.ticketCode,
+                statusLabel: report.displayStatusLabel,
+                statusMessage: _statusMessage(report),
+                origin: report.origin,
+                onTap: () => _openReport(report),
+              ),
+              const SizedBox(height: AppSpacing.s12),
+            ],
+            const SizedBox(height: AppSpacing.s4),
+            const StudentReportHelpCard(),
+          ],
         ],
-        const SizedBox(height: AppSpacing.s4),
-        const StudentReportHelpCard(),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildFilterRow() {
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: <Widget>[
+          for (final StudentReportFilter filter
+              in StudentReportFilter.values) ...<Widget>[
+            _StudentFilterChip(
+              label: filter.label,
+              selected: _controller.filter == filter,
+              onTap: () => _controller.setFilter(filter),
+            ),
+            const SizedBox(width: AppSpacing.s8),
+          ],
+        ],
+      ),
     );
   }
 
   /// Pesan sistem yang menjelaskan status terakhir sebuah laporan.
-  String _statusMessage(ReportStatus status) {
-    switch (status) {
-      case ReportStatus.open:
-        return 'Laporan baru dikirim, menunggu ditinjau.';
-      case ReportStatus.claimed:
-      case ReportStatus.inProgress:
-        return 'Status laporan diubah menjadi Diproses.';
-      case ReportStatus.resolved:
-      case ReportStatus.closed:
-        return 'Status laporan diubah menjadi Selesai.';
+  String _statusMessage(Report report) {
+    if (report.status.isFinished) {
+      return 'Status laporan diubah menjadi Selesai.';
     }
+    if (report.isClaimed || report.status == ReportStatus.inProgress) {
+      return 'Guru sudah menangani laporanmu.';
+    }
+    return 'Laporan baru dikirim, menunggu ditinjau.';
   }
 
   Widget _buildEmptyState() {
@@ -191,6 +227,17 @@ class _StudentReportListPageState extends State<StudentReportListPage> {
             style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildNoMatchingReports() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s32),
+      child: Text(
+        'Tidak ada laporan yang cocok dengan pencarian atau filter.',
+        textAlign: TextAlign.center,
+        style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
       ),
     );
   }
@@ -232,6 +279,47 @@ class _StudentReportListPageState extends State<StudentReportListPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _StudentFilterChip extends StatelessWidget {
+  const _StudentFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : AppColors.white,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: selected ? AppColors.primary : const Color(0xFFD5DCE4),
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: Container(
+          height: 44,
+          constraints: const BoxConstraints(minWidth: 64),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: AppTextStyles.body.copyWith(
+              color: selected ? AppColors.white : AppColors.text,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
       ),
     );
   }

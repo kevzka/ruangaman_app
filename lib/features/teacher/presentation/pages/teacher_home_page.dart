@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../app/di/auth_scope.dart';
 import '../../../../app/di/report_scope.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -19,9 +18,10 @@ import '../widgets/teacher_stat_card.dart';
 ///
 /// Seluruh isi halaman dibaca dari Supabase:
 /// - Statistik = hitungan laporan berdasarkan status.
-/// - "Perlu ditindaklanjuti" = laporan berstatus `open` (antrean).
+/// - "Perlu ditindaklanjuti" = laporan berstatus `open` dari Form Laporan.
 /// - "Pesan belum dibaca" = thread yang sudah diklaim guru ini, dengan
 ///   jumlah pesan siswa yang belum dibalas.
+/// - "Chat perlu dibalas" = percakapan Chat Langsung yang belum diklaim.
 class TeacherHomePage extends StatefulWidget {
   const TeacherHomePage({super.key, this.name, this.phone});
 
@@ -52,12 +52,6 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
     _controller.removeListener(_onChanged);
     _controller.dispose();
     super.dispose();
-  }
-
-  Future<void> _signOut() async {
-    await AuthScope.read(context).signOut();
-    if (!mounted) return;
-    context.go(AppRoutes.role);
   }
 
   /// Membuka halaman detail laporan guru (G4).
@@ -136,9 +130,35 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
                   source: report.displayStudentName.isEmpty
                       ? 'Siswa Anonim'
                       : report.displayStudentName,
-                  status: _reportStatus(report.status),
+                  status: _reportStatus(report),
                   isAnonymous: report.isStudentAnonymous,
                   onTap: () => _openReportDetail(report.ticketCode),
+                ),
+                const SizedBox(height: AppSpacing.s12),
+              ],
+            const SizedBox(height: AppSpacing.s12),
+            Text('Chat perlu dibalas', style: AppTextStyles.h2),
+            const SizedBox(height: AppSpacing.s4),
+            Text(
+              'Percakapan Chat Langsung yang belum ada guru yang menangani.',
+              style: AppTextStyles.small.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s12),
+            if (_controller.chatQueue.isEmpty)
+              _buildEmptyChatQueue()
+            else
+              for (final TeacherThreadSummary thread
+                  in _controller.chatQueue) ...<Widget>[
+                TeacherMessageRow(
+                  ticketCode: thread.ticketCode,
+                  preview: thread.lastMessagePreview ?? thread.report.title,
+                  timeLabel: _timeLabel(
+                    thread.lastMessageAt ?? thread.report.createdAt,
+                  ),
+                  unreadCount: thread.unreadCount,
+                  onTap: () => _openChatRoom(thread.ticketCode),
                 ),
                 const SizedBox(height: AppSpacing.s12),
               ],
@@ -162,20 +182,6 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
                   const SizedBox(height: AppSpacing.s12),
                 ],
             const SizedBox(height: AppSpacing.s8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: _signOut,
-                icon: const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('Keluar'),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.textSecondary,
-                  textStyle: AppTextStyles.small.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),
@@ -193,6 +199,22 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
       ),
       child: Text(
         'Tidak ada laporan baru yang perlu ditindaklanjuti.',
+        style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+      ),
+    );
+  }
+
+  Widget _buildEmptyChatQueue() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: const Color(0xFFE6EAF0)),
+      ),
+      child: Text(
+        'Tidak ada chat baru yang perlu dibalas.',
         style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
       ),
     );
@@ -306,17 +328,15 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
   }
 
   /// Pemetaan status database ke badge visual prototype.
-  TeacherReportStatus _reportStatus(ReportStatus status) {
-    switch (status) {
-      case ReportStatus.open:
-        return TeacherReportStatus.baru;
-      case ReportStatus.claimed:
-      case ReportStatus.inProgress:
-        return TeacherReportStatus.diproses;
-      case ReportStatus.resolved:
-      case ReportStatus.closed:
-        return TeacherReportStatus.selesai;
+  ///
+  /// Dengan model baru, tiket yang diklaim tetap berstatus `open`, jadi
+  /// badge "Diproses" juga ditentukan dari `isClaimed`.
+  TeacherReportStatus _reportStatus(Report report) {
+    if (report.status.isFinished) return TeacherReportStatus.selesai;
+    if (report.isClaimed || report.status == ReportStatus.inProgress) {
+      return TeacherReportStatus.diproses;
     }
+    return TeacherReportStatus.baru;
   }
 
   /// Nama sapaan: gelar depan + nama belakang, gelar akademik dibuang.

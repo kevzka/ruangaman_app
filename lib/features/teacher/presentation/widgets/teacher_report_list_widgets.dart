@@ -138,18 +138,16 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     late final Color background;
     late final Color foreground;
-    switch (report.status) {
-      case ReportStatus.open:
-        background = TeacherListStatusPalette.baruBg;
-        foreground = TeacherListStatusPalette.baruFg;
-      case ReportStatus.claimed:
-      case ReportStatus.inProgress:
-        background = TeacherListStatusPalette.diprosesBg;
-        foreground = TeacherListStatusPalette.diprosesFg;
-      case ReportStatus.resolved:
-      case ReportStatus.closed:
-        background = TeacherListStatusPalette.selesaiBg;
-        foreground = TeacherListStatusPalette.selesaiFg;
+    if (report.status.isFinished) {
+      background = TeacherListStatusPalette.selesaiBg;
+      foreground = TeacherListStatusPalette.selesaiFg;
+    } else if (report.isClaimed ||
+        report.status == ReportStatus.inProgress) {
+      background = TeacherListStatusPalette.diprosesBg;
+      foreground = TeacherListStatusPalette.diprosesFg;
+    } else {
+      background = TeacherListStatusPalette.baruBg;
+      foreground = TeacherListStatusPalette.baruFg;
     }
 
     return Container(
@@ -165,7 +163,7 @@ class _StatusBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            report.status.label,
+            report.displayStatusLabel,
             style: AppTextStyles.small.copyWith(
               color: foreground,
               fontWeight: FontWeight.w600,

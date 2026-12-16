@@ -85,11 +85,14 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
       isScrollControlled: true,
       backgroundColor: AppColors.backgroundSoft,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setSheetState) {
+        return AnimatedBuilder(
+          animation: _controller,
+          builder: (BuildContext context, Widget? child) {
             return SafeArea(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSpacing.s24),
@@ -154,18 +157,17 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
                       selected: _controller.pendingStatus == ReportStatus.open,
                       onTap: () {
                         _controller.selectPendingStatus(ReportStatus.open);
-                        setSheetState(() {});
                       },
                     ),
                     const SizedBox(height: AppSpacing.s12),
                     ReportStatusOption(
                       label: ReportStatus.inProgress.label,
                       selected:
-                          _controller.pendingStatus == ReportStatus.inProgress ||
-                          _controller.pendingStatus == ReportStatus.claimed,
+                          _controller.pendingStatus == ReportStatus.inProgress,
                       onTap: () {
-                        _controller.selectPendingStatus(ReportStatus.inProgress);
-                        setSheetState(() {});
+                        _controller.selectPendingStatus(
+                          ReportStatus.inProgress,
+                        );
                       },
                     ),
                     const SizedBox(height: AppSpacing.s12),
@@ -174,7 +176,6 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
                       selected: _controller.pendingStatus.isFinished,
                       onTap: () {
                         _controller.selectPendingStatus(ReportStatus.resolved);
-                        setSheetState(() {});
                       },
                     ),
                     if (_controller.errorMessage != null) ...<Widget>[
@@ -201,7 +202,9 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
       context: context,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) {
         return SafeArea(
@@ -221,9 +224,7 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
                 title: const Text('Salin kode tiket'),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
-                  Clipboard.setData(
-                    ClipboardData(text: widget.ticketCode),
-                  );
+                  Clipboard.setData(ClipboardData(text: widget.ticketCode));
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Kode tiket disalin.')),
                   );
@@ -315,16 +316,16 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
               style: AppTextStyles.h3.copyWith(fontSize: 18),
             ),
           ),
-          _headerIconButton(
-            icon: Icons.more_vert_rounded,
-            onTap: _openMenu,
-          ),
+          _headerIconButton(icon: Icons.more_vert_rounded, onTap: _openMenu),
         ],
       ),
     );
   }
 
-  Widget _headerIconButton({required IconData icon, required VoidCallback onTap}) {
+  Widget _headerIconButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.card),
@@ -439,8 +440,8 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
             ),
           ),
           ReportStatusBadge(
-            label: report.status.label,
-            backgroundColor: _statusBackground(report.status),
+            label: report.displayStatusLabel,
+            backgroundColor: _statusBackground(report),
             foregroundColor: AppColors.white,
           ),
         ],
@@ -513,7 +514,9 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
           Text('Kronologi singkat', style: AppTextStyles.h3),
           const SizedBox(height: AppSpacing.s8),
           Text(
-            narrative.isEmpty ? 'Tidak ada kronologi pada laporan ini.' : narrative,
+            narrative.isEmpty
+                ? 'Tidak ada kronologi pada laporan ini.'
+                : narrative,
             style: AppTextStyles.body.copyWith(fontSize: 15, height: 1.5),
           ),
         ],
@@ -523,7 +526,8 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
 
   Widget _buildEvidenceCard() {
     final List<String> files = _controller.evidenceFiles;
-    final bool hasEvidence = files.isNotEmpty ||
+    final bool hasEvidence =
+        files.isNotEmpty ||
         _controller.evidenceLabel.toLowerCase() == 'dilampirkan';
     final int count = files.isEmpty ? (hasEvidence ? 1 : 0) : files.length;
 
@@ -544,9 +548,10 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
               ),
             )
           else
-            for (final String file in files.isEmpty
-                ? <String>['bukti terlampir']
-                : files) ...<Widget>[
+            for (final String file
+                in files.isEmpty
+                    ? <String>['bukti terlampir']
+                    : files) ...<Widget>[
               EvidenceFileTile(fileName: file),
               const SizedBox(height: AppSpacing.s8),
             ],
@@ -593,17 +598,12 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
     return narrative;
   }
 
-  Color _statusBackground(ReportStatus status) {
-    switch (status) {
-      case ReportStatus.open:
-        return const Color(0xFF5B7DA6);
-      case ReportStatus.claimed:
-      case ReportStatus.inProgress:
-        return AppColors.warning;
-      case ReportStatus.resolved:
-      case ReportStatus.closed:
-        return AppColors.secondary;
+  Color _statusBackground(Report report) {
+    if (report.status.isFinished) return AppColors.secondary;
+    if (report.isClaimed || report.status == ReportStatus.inProgress) {
+      return AppColors.warning;
     }
+    return const Color(0xFF5B7DA6);
   }
 
   String _formatDate(DateTime value) {

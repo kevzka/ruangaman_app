@@ -166,7 +166,7 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
           if (context.canPop()) {
             context.pop();
           } else {
-            context.go(AppRoutes.studentChat);
+            context.push(AppRoutes.studentChat);
           }
         },
       ),
@@ -213,7 +213,13 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: () => context.go(AppRoutes.studentChat),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.push(AppRoutes.studentChat);
+                }
+              },
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 minimumSize: const Size.fromHeight(48),
@@ -228,16 +234,11 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
 
   ChatTicketStatus _statusFor(Report? report) {
     if (report == null) return ChatTicketStatus.baru;
-    switch (report.status) {
-      case ReportStatus.open:
-        return ChatTicketStatus.baru;
-      case ReportStatus.claimed:
-      case ReportStatus.inProgress:
-        return ChatTicketStatus.diproses;
-      case ReportStatus.resolved:
-      case ReportStatus.closed:
-        return ChatTicketStatus.selesai;
+    if (report.status.isFinished) return ChatTicketStatus.selesai;
+    if (report.isClaimed || report.status == ReportStatus.inProgress) {
+      return ChatTicketStatus.diproses;
     }
+    return ChatTicketStatus.baru;
   }
 }
 

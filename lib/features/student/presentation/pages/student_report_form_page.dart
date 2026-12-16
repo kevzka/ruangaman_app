@@ -68,7 +68,7 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go(AppRoutes.student);
+      context.push(AppRoutes.student);
     }
   }
 
@@ -152,7 +152,9 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
     }
 
     if (!mounted) return;
-    context.go('${AppRoutes.studentReportSent}?kode=${report.ticketCode}');
+    context.pushReplacement(
+      '${AppRoutes.studentReportSent}?kode=${report.ticketCode}',
+    );
   }
 
   void _showError(String message) {

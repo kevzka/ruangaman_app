@@ -25,10 +25,7 @@ class _StudentHomePageState extends State<StudentHomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: _buildBeranda(),
-      ),
+      body: SafeArea(bottom: false, child: _buildBeranda()),
       bottomNavigationBar: const AppBottomNav(currentIndex: 0),
     );
   }
@@ -52,7 +49,7 @@ class _StudentHomePageState extends State<StudentHomePage> {
             icon: Icons.format_align_left_rounded,
             iconBackground: const Color(0xFFEAF1F9),
             iconColor: AppColors.primary,
-            onTap: () => context.go(AppRoutes.studentReportForm),
+            onTap: () => context.push(AppRoutes.studentReportForm),
           ),
           const SizedBox(height: AppSpacing.s16),
           StudentActionCard(
@@ -61,7 +58,7 @@ class _StudentHomePageState extends State<StudentHomePage> {
             icon: Icons.chat_bubble_rounded,
             iconBackground: const Color(0xFFE6F3EE),
             iconColor: AppColors.secondary,
-            onTap: () => context.go(AppRoutes.studentChat),
+            onTap: () => context.push(AppRoutes.studentChat),
           ),
           const SizedBox(height: AppSpacing.s16),
           StudentActionCard(
@@ -72,7 +69,7 @@ class _StudentHomePageState extends State<StudentHomePage> {
               color: AppColors.textSecondary,
               size: 28,
             ),
-            onTap: () => context.go(AppRoutes.studentTicketStatus),
+            onTap: () => context.push(AppRoutes.studentTicketStatus),
           ),
           const SizedBox(height: AppSpacing.s16),
           const StudentEmergencyNotice(),

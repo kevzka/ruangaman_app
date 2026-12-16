@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../reports/domain/entities/report.dart';
 
 /// Kartu satu laporan pada halaman "Laporan Saya".
 ///
@@ -14,6 +15,7 @@ class StudentReportCard extends StatelessWidget {
     required this.ticketCode,
     required this.statusLabel,
     required this.statusMessage,
+    this.origin = ReportOrigin.form,
     this.onTap,
   });
 
@@ -29,6 +31,9 @@ class StudentReportCard extends StatelessWidget {
   /// Pesan sistem yang menjelaskan status terakhir laporan.
   final String statusMessage;
 
+  /// Asal tiket: Form Laporan atau Chat Langsung.
+  final ReportOrigin origin;
+
   final VoidCallback? onTap;
 
   @override
@@ -42,11 +47,10 @@ class StudentReportCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.s16,
-            AppSpacing.s12,
-            AppSpacing.s16,
-            AppSpacing.s12,
+          padding: const EdgeInsets.all(AppSpacing.s16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: const Color(0xFFE6EAF0)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,28 +71,48 @@ class StudentReportCard extends StatelessWidget {
                   const SizedBox(width: AppSpacing.s8),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s8,
-                      vertical: 2,
+                      horizontal: AppSpacing.s16,
+                      vertical: AppSpacing.s8,
                     ),
                     decoration: BoxDecoration(
                       color: badge.background,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
-                    child: Text(
-                      statusLabel,
-                      style: AppTextStyles.small.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: badge.foreground,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          statusLabel,
+                          style: AppTextStyles.small.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: badge.foreground,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.s4),
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: badge.foreground.withValues(alpha: 0.85),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.s8),
-              Text(
-                'Kode tiket $ticketCode',
-                style: AppTextStyles.small.copyWith(fontSize: 12),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'Kode tiket $ticketCode',
+                      style: AppTextStyles.small.copyWith(fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.s8),
+                ],
               ),
               const SizedBox(height: AppSpacing.s4),
               Text(
@@ -150,20 +174,11 @@ class _StatusBadgeStyle {
   static _StatusBadgeStyle of(String statusLabel) {
     switch (statusLabel) {
       case 'Selesai':
-        return const _StatusBadgeStyle(
-          Color(0xFFD9ECE2),
-          Color(0xFF285F4A),
-        );
+        return const _StatusBadgeStyle(Color(0xFFD9ECE2), Color(0xFF285F4A));
       case 'Diproses':
-        return const _StatusBadgeStyle(
-          Color(0xFFF2C767),
-          Color(0xFF4C2E0E),
-        );
+        return const _StatusBadgeStyle(Color(0xFFF2C767), Color(0xFF4C2E0E));
       default:
-        return const _StatusBadgeStyle(
-          Color(0xFFF2E7D0),
-          Color(0xFF734F28),
-        );
+        return const _StatusBadgeStyle(Color(0xFFF2E7D0), Color(0xFF734F28));
     }
   }
 }

@@ -43,7 +43,9 @@ class _StudentChatEntryPageState extends State<StudentChatEntryPage> {
       context: context,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) {
         return Padding(
@@ -56,7 +58,9 @@ class _StudentChatEntryPageState extends State<StudentChatEntryPage> {
               const SizedBox(height: AppSpacing.s8),
               Text(
                 message,
-                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: AppSpacing.s24),
               SizedBox(
@@ -78,7 +82,7 @@ class _StudentChatEntryPageState extends State<StudentChatEntryPage> {
   }
 
   void _openChatRoom(String ticketCode) {
-    context.go(
+    context.push(
       '${AppRoutes.studentChatRoom}?kode=${Uri.encodeComponent(ticketCode)}',
     );
   }
@@ -89,7 +93,7 @@ class _StudentChatEntryPageState extends State<StudentChatEntryPage> {
   /// oleh [ChatRoomController] saat siswa mengirim pesan pertama.
   void _startNewChat() {
     if (_isBusy) return;
-    context.go('${AppRoutes.studentChatRoom}?baru=1');
+    context.push('${AppRoutes.studentChatRoom}?baru=1');
   }
 
   /// Validasi kode tiket ke server sebelum membuka ruang chat.
@@ -175,7 +179,13 @@ class _StudentChatEntryPageState extends State<StudentChatEntryPage> {
     return Row(
       children: <Widget>[
         InkWell(
-          onTap: () => context.go(AppRoutes.student),
+          onTap: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.push(AppRoutes.student);
+            }
+          },
           borderRadius: BorderRadius.circular(AppRadius.card),
           child: Container(
             width: 44,

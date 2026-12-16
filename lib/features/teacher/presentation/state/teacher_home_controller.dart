@@ -21,41 +21,58 @@ class TeacherHomeController extends ChangeNotifier {
 
   List<Report> _queue = <Report>[];
   List<TeacherThreadSummary> _threads = <TeacherThreadSummary>[];
+  List<TeacherThreadSummary> _chatThreads = <TeacherThreadSummary>[];
   List<Report> _allReports = <Report>[];
+
+  /// Ticket Chat Langsung yang terlihat guru (antrean + yang diklaim).
+  List<Report> _chatReports = <Report>[];
 
   bool _isLoading = true;
   String? _errorMessage;
 
   StreamSubscription<List<Report>>? _reportsSubscription;
+  StreamSubscription<List<Report>>? _chatReportsSubscription;
   StreamSubscription<List<TeacherThreadSummary>>? _threadsSubscription;
+  StreamSubscription<List<TeacherThreadSummary>>? _chatThreadsSubscription;
 
-  /// Laporan yang menunggu guru (status `open`).
+  /// Laporan Form yang masih menunggu guru: status `open` dan belum
+  /// diklaim siapa pun.
   List<Report> get queue => _queue;
 
   /// Thread yang sudah diklaim guru ini.
   List<TeacherThreadSummary> get threads => _threads;
 
+  /// Ticket Chat Langsung yang menunggu guru (belum ada guru yang klaim).
+  List<TeacherThreadSummary> get chatQueue => _chatThreads
+      .where((TeacherThreadSummary thread) => thread.report.isOpen)
+      .toList(growable: false);
+
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  /// Jumlah laporan baru (antrean terbuka).
+  /// Jumlah laporan baru dari Form Laporan (antrean terbuka).
   int get newReportCount => _queue.length;
 
-  /// Jumlah laporan yang sedang ditangani (claimed / in_progress).
-  int get inProgressCount => _allReports
+  /// Jumlah percakapan Chat Langsung yang belum diklaim guru.
+  int get newChatCount => chatQueue.length;
+
+  /// Jumlah laporan yang sedang ditangani (sudah diklaim / in_progress).
+  ///
+  /// Menghitung ticket Form Laporan dan Chat Langsung sekaligus. Dengan
+  /// model baru, tiket yang diklaim tetap berstatus `open`, sehingga
+  /// "sedang diproses" ditentukan dari `isClaimed`, bukan status.
+  int get inProgressCount => _allVisibleReports
       .where(
         (Report report) =>
-            report.status == ReportStatus.claimed ||
-            report.status == ReportStatus.inProgress,
+            report.isClaimed || report.status == ReportStatus.inProgress,
       )
       .length;
 
   /// Jumlah laporan yang selesai pada bulan berjalan.
   int get resolvedThisMonthCount {
     final DateTime now = DateTime.now();
-    return _allReports.where((Report report) {
-      if (report.status != ReportStatus.resolved &&
-          report.status != ReportStatus.closed) {
+    return _allVisibleReports.where((Report report) {
+      if (report.status != ReportStatus.resolved) {
         return false;
       }
       final DateTime? at = report.resolvedAt ?? report.updatedAt;
@@ -67,6 +84,15 @@ class TeacherHomeController extends ChangeNotifier {
   /// Jumlah thread dengan pesan siswa yang belum dibalas guru.
   int get unreadThreadCount =>
       _threads.where((TeacherThreadSummary thread) => thread.hasUnread).length;
+
+  /// Seluruh ticket yang terlihat guru (Form Laporan + Chat Langsung).
+  List<Report> get _allVisibleReports => <Report>[
+        ..._allReports,
+        ..._chatReports.where(
+          (Report chat) =>
+              !_allReports.any((Report report) => report.id == chat.id),
+        ),
+      ];
 
   /// Memuat data lalu mengaktifkan subscription realtime.
   Future<void> start() async {
@@ -86,9 +112,29 @@ class TeacherHomeController extends ChangeNotifier {
       },
     );
 
+    _chatReportsSubscription ??= _repository.watchTeacherChatReports().listen(
+      (List<Report> data) {
+        _chatReports = data;
+        notifyListeners();
+      },
+      onError: (Object _) {
+        // Kegagalan realtime tidak menghapus data terakhir yang tampil.
+      },
+    );
+
     _threadsSubscription ??= _repository.watchTeacherThreads().listen(
       (List<TeacherThreadSummary> data) {
         _threads = _sortThreads(data);
+        notifyListeners();
+      },
+      onError: (Object _) {
+        // Kegagalan realtime tidak menghapus data terakhir yang tampil.
+      },
+    );
+
+    _chatThreadsSubscription ??= _repository.watchTeacherChatThreads().listen(
+      (List<TeacherThreadSummary> data) {
+        _chatThreads = data;
         notifyListeners();
       },
       onError: (Object _) {
@@ -113,6 +159,18 @@ class TeacherHomeController extends ChangeNotifier {
         await _repository.teacherThreads();
     if (threadsResult.isSuccess) {
       _threads = _sortThreads(threadsResult.data ?? <TeacherThreadSummary>[]);
+    }
+
+    final ReportResult<List<TeacherThreadSummary>> chatThreadsResult =
+        await _repository.teacherChatThreads();
+    if (chatThreadsResult.isSuccess) {
+      _chatThreads = chatThreadsResult.data ?? <TeacherThreadSummary>[];
+    }
+
+    final ReportResult<List<Report>> chatReportsResult =
+        await _repository.teacherChatReports();
+    if (chatReportsResult.isSuccess) {
+      _chatReports = chatReportsResult.data ?? <Report>[];
     }
     _errorMessage = null;
     notifyListeners();
@@ -148,7 +206,9 @@ class TeacherHomeController extends ChangeNotifier {
   @override
   void dispose() {
     _reportsSubscription?.cancel();
+    _chatReportsSubscription?.cancel();
     _threadsSubscription?.cancel();
+    _chatThreadsSubscription?.cancel();
     super.dispose();
   }
 }

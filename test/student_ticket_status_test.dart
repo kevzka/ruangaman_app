@@ -10,7 +10,8 @@ import 'helpers/fake_report_repository.dart';
 Report buildReport({
   required String id,
   required String ticketCode,
-  ReportStatus status = ReportStatus.claimed,
+  ReportStatus status = ReportStatus.open,
+  bool isClaimed = true,
   DateTime? createdAt,
 }) {
   return Report(
@@ -21,6 +22,7 @@ Report buildReport({
     category: ReportCategory.perundungan,
     isStudentAnonymous: true,
     status: status,
+    isClaimed: isClaimed,
     createdAt: createdAt ?? DateTime(2025, 11, 12, 9, 15),
     studentName: 'Siswa Anonim',
     claimedAt: DateTime(2025, 11, 12, 10, 2),

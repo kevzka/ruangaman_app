@@ -11,6 +11,7 @@ import 'helpers/fake_report_repository.dart';
 Report buildClaimedReport({
   required String id,
   required String ticketCode,
+  ReportOrigin origin = ReportOrigin.chat,
 }) {
   return Report(
     id: id,
@@ -19,7 +20,9 @@ Report buildClaimedReport({
     description: 'Cerita singkat.',
     category: ReportCategory.perundungan,
     isStudentAnonymous: true,
-    status: ReportStatus.claimed,
+    status: ReportStatus.open,
+    isClaimed: true,
+    origin: origin,
     createdAt: DateTime.now(),
     studentName: 'Siswa Anonim',
   );
@@ -129,7 +132,7 @@ void main() {
     controller.dispose();
   });
 
-  test('controller menyaring thread yang belum diklaim guru', () async {
+  test('halaman pesan hanya menampilkan thread dari chat langsung', () async {
     final FakeReportRepository repository = FakeReportRepository(
       reports: <Report>[
         Report(
@@ -140,6 +143,7 @@ void main() {
           category: ReportCategory.perundungan,
           isStudentAnonymous: true,
           status: ReportStatus.open,
+          origin: ReportOrigin.form,
           createdAt: DateTime.now(),
         ),
       ],
@@ -150,6 +154,33 @@ void main() {
     await controller.start();
 
     expect(controller.threads, isEmpty);
+
+    controller.dispose();
+  });
+
+  test('chat langsung yang belum diklaim tetap terlihat guru', () async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        Report(
+          id: 'r1',
+          ticketCode: 'RA-0000-0001',
+          title: 'Chat baru',
+          description: '',
+          category: ReportCategory.perundungan,
+          isStudentAnonymous: true,
+          status: ReportStatus.open,
+          origin: ReportOrigin.chat,
+          createdAt: DateTime.now(),
+        ),
+      ],
+    );
+
+    final TeacherMessageListController controller =
+        TeacherMessageListController(repository);
+    await controller.start();
+
+    expect(controller.threads.length, 1);
+    expect(controller.threads.first.ticketCode, 'RA-0000-0001');
 
     controller.dispose();
   });

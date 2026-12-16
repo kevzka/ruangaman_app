@@ -10,10 +10,12 @@ class FakeReportRepository implements ReportRepository {
     this.failOnFind = false,
     this.sendDelay = Duration.zero,
     this.failOnSend = false,
+    this.myReportsUpdates = const Stream<List<Report>>.empty(),
   });
 
   final List<Report> reports;
   final List<ReportMessage> messageList;
+  final Stream<List<Report>> myReportsUpdates;
 
   /// Laporan yang dikembalikan saat `createReport` dipanggil.
   final Report? createdReport;
@@ -33,14 +35,19 @@ class FakeReportRepository implements ReportRepository {
   /// Judul laporan terakhir yang dibuat lewat `createReport`.
   String? createdReportTitle;
 
+  /// Asal tiket terakhir yang dibuat lewat `createReport`.
+  ReportOrigin? createdReportOrigin;
+
   @override
   Future<ReportResult<Report>> createReport({
     required String title,
     String description = '',
     ReportCategory category = ReportCategory.lainnya,
     bool isAnonymous = true,
+    ReportOrigin origin = ReportOrigin.form,
   }) async {
     createdReportTitle = title;
+    createdReportOrigin = origin;
     if (createdReport == null) {
       return const ReportResult<Report>.failure('Laporan gagal dibuat.');
     }
@@ -68,7 +75,16 @@ class FakeReportRepository implements ReportRepository {
 
   @override
   Future<ReportResult<List<Report>>> teacherReports() async {
-    return ReportResult<List<Report>>.success(reports);
+    return ReportResult<List<Report>>.success(
+      reports.where((Report r) => r.isFromForm).toList(growable: false),
+    );
+  }
+
+  @override
+  Future<ReportResult<List<Report>>> teacherChatReports() async {
+    return ReportResult<List<Report>>.success(
+      reports.where((Report r) => r.isFromChat).toList(growable: false),
+    );
   }
 
   @override
@@ -90,6 +106,36 @@ class FakeReportRepository implements ReportRepository {
     final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
     for (final Report report in reports) {
       if (!report.isHandled) continue;
+      if (!report.isFromChat) continue;
+      int lastTeacherIndex = -1;
+      for (int i = 0; i < messageList.length; i++) {
+        if (messageList[i].isFromTeacher) lastTeacherIndex = i;
+      }
+      int unread = 0;
+      for (int i = lastTeacherIndex + 1; i < messageList.length; i++) {
+        if (!messageList[i].isFromTeacher) unread++;
+      }
+      summaries.add(
+        TeacherThreadSummary(
+          report: report,
+          unreadCount: unread,
+          lastMessageAt: messageList.isEmpty
+              ? report.lastMessageAt
+              : messageList.last.createdAt,
+          lastMessagePreview: messageList.isEmpty
+              ? report.lastMessagePreview
+              : messageList.last.content,
+        ),
+      );
+    }
+    return ReportResult<List<TeacherThreadSummary>>.success(summaries);
+  }
+
+  @override
+  Future<ReportResult<List<TeacherThreadSummary>>> teacherChatThreads() async {
+    final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
+    for (final Report report in reports) {
+      if (!report.isFromChat) continue;
       int lastTeacherIndex = -1;
       for (int i = 0; i < messageList.length; i++) {
         if (messageList[i].isFromTeacher) lastTeacherIndex = i;
@@ -173,8 +219,19 @@ class FakeReportRepository implements ReportRepository {
   Stream<List<Report>> watchReports() => const Stream<List<Report>>.empty();
 
   @override
+  Stream<List<Report>> watchMyReports() => myReportsUpdates;
+
+  @override
   Stream<List<TeacherThreadSummary>> watchTeacherThreads() =>
       const Stream<List<TeacherThreadSummary>>.empty();
+
+  @override
+  Stream<List<TeacherThreadSummary>> watchTeacherChatThreads() =>
+      const Stream<List<TeacherThreadSummary>>.empty();
+
+  @override
+  Stream<List<Report>> watchTeacherChatReports() =>
+      const Stream<List<Report>>.empty();
 
   @override
   Stream<List<ReportMessage>> watchMessages(String reportId) =>

@@ -492,7 +492,9 @@ void main() {
       description: 'Cerita singkat.',
       category: ReportCategory.perundungan,
       isStudentAnonymous: true,
-      status: ReportStatus.claimed,
+      status: ReportStatus.open,
+      isClaimed: true,
+      origin: ReportOrigin.chat,
       createdAt: DateTime.now(),
       studentName: 'Siswa Anonim',
     );

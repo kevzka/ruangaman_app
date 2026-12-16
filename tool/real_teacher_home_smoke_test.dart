@@ -43,9 +43,7 @@ Future<void> main() async {
     final int open = all.where((Report r) => r.isOpen).length;
     final int progress = all
         .where(
-          (Report r) =>
-              r.status == ReportStatus.claimed ||
-              r.status == ReportStatus.inProgress,
+          (Report r) => r.isClaimed || r.status == ReportStatus.inProgress,
         )
         .length;
     print('teacherReports: OK total=${all.length} open=$open proses=$progress');

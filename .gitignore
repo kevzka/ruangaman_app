@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Tooling lokal (berkas sementara, token Supabase Management API, dll)
+# Jangan pernah di-commit: .ekko-tmp/reset_token.txt berisi personal
+# access token Supabase (prefix sbp_).
+.ekko-tmp/

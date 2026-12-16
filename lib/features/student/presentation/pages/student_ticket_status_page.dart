@@ -29,7 +29,8 @@ class StudentTicketStatusPage extends StatefulWidget {
   const StudentTicketStatusPage({super.key});
 
   @override
-  State<StudentTicketStatusPage> createState() => _StudentTicketStatusPageState();
+  State<StudentTicketStatusPage> createState() =>
+      _StudentTicketStatusPageState();
 }
 
 class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
@@ -63,13 +64,13 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
   }
 
   void _startNewChat() {
-    context.go('${AppRoutes.studentChatRoom}?baru=1');
+    context.push('${AppRoutes.studentChatRoom}?baru=1');
   }
 
   void _continueChat() {
     final Report? report = _controller.report;
     if (report == null) return;
-    context.go(
+    context.push(
       '${AppRoutes.studentChatRoom}'
       '?kode=${Uri.encodeComponent(report.ticketCode)}'
       '&id=${Uri.encodeComponent(report.id)}',
@@ -108,7 +109,13 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
       child: Row(
         children: <Widget>[
           InkWell(
-            onTap: () => context.go(AppRoutes.student),
+            onTap: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.push(AppRoutes.student);
+              }
+            },
             borderRadius: BorderRadius.circular(AppRadius.card),
             child: Container(
               width: 44,
@@ -265,8 +272,8 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
         ticketCode: report.ticketCode,
         categoryLabel: report.category.label,
         dateLabel: _formatDate(report.createdAt),
-        statusLabel: report.status.label,
-        statusColor: _statusColor(report.status),
+        statusLabel: report.displayStatusLabel,
+        statusColor: _statusColor(report),
       ),
       const SizedBox(height: AppSpacing.s16),
       ReportTimelineCard(entries: _timelineEntries(report)),
@@ -334,17 +341,12 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
     return entries;
   }
 
-  Color _statusColor(ReportStatus status) {
-    switch (status) {
-      case ReportStatus.open:
-        return AppColors.primary;
-      case ReportStatus.claimed:
-      case ReportStatus.inProgress:
-        return AppColors.warning;
-      case ReportStatus.resolved:
-      case ReportStatus.closed:
-        return AppColors.secondary;
+  Color _statusColor(Report report) {
+    if (report.status.isFinished) return AppColors.secondary;
+    if (report.isClaimed || report.status == ReportStatus.inProgress) {
+      return AppColors.warning;
     }
+    return AppColors.primary;
   }
 
   /// Format tanggal ringkas: "12 Nov 2025, 09:15".

@@ -1,6 +1,9 @@
+import 'package:antibully_app/app/di/report_scope.dart';
 import 'package:antibully_app/features/reports/domain/entities/report.dart';
 import 'package:antibully_app/features/reports/domain/repositories/report_repository.dart';
+import 'package:antibully_app/features/teacher/presentation/pages/teacher_report_detail_page.dart';
 import 'package:antibully_app/features/teacher/presentation/state/teacher_report_detail_controller.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Repository tiruan untuk menguji controller Detail Laporan Guru (G4).
@@ -38,8 +41,10 @@ class _FakeReportRepository implements ReportRepository {
       isStudentAnonymous: report!.isStudentAnonymous,
       status: status,
       createdAt: report!.createdAt,
+      isClaimed: status != ReportStatus.open,
       studentName: report!.studentName,
       teacherName: report!.teacherName,
+      assignedTeacherId: status == ReportStatus.open ? null : 'teacher-uuid',
     );
     report = updated;
     return ReportResult<Report>.success(updated);
@@ -115,6 +120,8 @@ void main() {
       expect(ok, isTrue);
       expect(repository.lastStatus, ReportStatus.inProgress);
       expect(controller.report?.status, ReportStatus.inProgress);
+      expect(controller.report?.isClaimed, isTrue);
+      expect(controller.report?.assignedTeacherId, 'teacher-uuid');
       expect(controller.statusNotice, isNotNull);
     });
 
@@ -145,5 +152,33 @@ void main() {
       expect(controller.occurredAtLabel, isEmpty);
       expect(controller.evidenceLabel, isEmpty);
     });
+  });
+
+  testWidgets('menampilkan error simpan status di bottom sheet', (
+    WidgetTester tester,
+  ) async {
+    final _FakeReportRepository repository = _FakeReportRepository(
+      report: buildReport(),
+      updateFails: true,
+    );
+
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(
+          home: TeacherReportDetailPage(ticketCode: 'RA-7K4Q-92XM'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ubah Status'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Selesai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Gagal memperbarui status.'), findsOneWidget);
   });
 }

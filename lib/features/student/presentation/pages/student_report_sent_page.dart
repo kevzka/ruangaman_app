@@ -62,7 +62,9 @@ class _StudentReportSentPageState extends State<StudentReportSentPage> {
                 'Guru akan meninjau laporan ini. Kamu bisa memantau '
                 'perkembangannya lewat kode tiket.',
                 textAlign: TextAlign.center,
-                style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+                style: AppTextStyles.body.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: AppSpacing.s24),
               _buildTicketCard(),
@@ -72,7 +74,7 @@ class _StudentReportSentPageState extends State<StudentReportSentPage> {
               SizedBox(
                 height: 48,
                 child: FilledButton(
-                  onPressed: () => context.go(
+                  onPressed: () => context.push(
                     '${AppRoutes.studentChatRoom}'
                     '?kode=${Uri.encodeComponent(widget.ticketCode)}',
                   ),
@@ -88,7 +90,13 @@ class _StudentReportSentPageState extends State<StudentReportSentPage> {
               SizedBox(
                 height: 44,
                 child: TextButton(
-                  onPressed: () => context.go(AppRoutes.student),
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.push(AppRoutes.student);
+                    }
+                  },
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     minimumSize: const Size.fromHeight(44),

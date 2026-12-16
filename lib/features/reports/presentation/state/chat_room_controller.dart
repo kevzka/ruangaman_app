@@ -187,6 +187,7 @@ class ChatRoomController extends ChangeNotifier {
         description: content,
         category: category,
         isAnonymous: isAnonymous,
+        origin: ReportOrigin.chat,
       );
       if (!created.isSuccess) {
         _markFailed(localId);

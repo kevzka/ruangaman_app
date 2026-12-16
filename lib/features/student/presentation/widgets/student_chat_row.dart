@@ -10,7 +10,7 @@ import '../../../../core/theme/app_tokens.dart';
 class StudentChatRow extends StatelessWidget {
   const StudentChatRow({
     super.key,
-    required this.name,
+    required this.ticketCode,
     required this.lastMessage,
     required this.timeLabel,
     this.initials = '',
@@ -18,8 +18,8 @@ class StudentChatRow extends StatelessWidget {
     this.onTap,
   });
 
-  /// Nama lawan bicara (guru yang menangani atau nama layanan).
-  final String name;
+  /// Kode tiket laporan yang menjadi percakapan.
+  final String ticketCode;
 
   /// Cuplikan pesan terakhir.
   final String lastMessage;
@@ -60,7 +60,7 @@ class StudentChatRow extends StatelessWidget {
                   const SizedBox(width: AppSpacing.s12),
                   Expanded(
                     child: Text(
-                      name,
+                      ticketCode,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.body.copyWith(

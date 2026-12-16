@@ -18,7 +18,7 @@ import '../widgets/student_chat_row.dart';
 /// Isi halaman:
 /// - Header "Chat" dengan jumlah percakapan.
 /// - Daftar percakapan (satu laporan = satu percakapan dengan guru),
-///   menampilkan nama guru, cuplikan pesan terakhir, waktu, dan penanda
+///   menampilkan kode tiket, cuplikan pesan terakhir, waktu, dan penanda
 ///   belum dibaca.
 /// - CTA "Mulai Chat Baru" yang langsung membuka ruang chat baru (S6).
 ///
@@ -33,11 +33,14 @@ class StudentChatListPage extends StatefulWidget {
 
 class _StudentChatListPageState extends State<StudentChatListPage> {
   late final StudentChatListController _controller;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _controller = StudentChatListController(ReportScope.read(context).repository);
+    _controller = StudentChatListController(
+      ReportScope.read(context).repository,
+    );
     _controller.addListener(_onChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _controller.start());
   }
@@ -50,6 +53,7 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
   void dispose() {
     _controller.removeListener(_onChanged);
     _controller.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -100,10 +104,7 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            'Chat',
-            style: AppTextStyles.h3.copyWith(fontSize: 18),
-          ),
+          Text('Chat', style: AppTextStyles.h3.copyWith(fontSize: 18)),
           const SizedBox(height: 2),
           Text(
             '${_controller.conversationCount} percakapan',
@@ -115,40 +116,81 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
   }
 
   Widget _buildBody() {
-    if (_controller.isLoading && _controller.reports.isEmpty) {
+    if (_controller.isLoading && _controller.allReports.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_controller.errorMessage != null && _controller.reports.isEmpty) {
+    if (_controller.errorMessage != null && _controller.allReports.isEmpty) {
       return _buildErrorState();
     }
 
-    if (_controller.reports.isEmpty) {
-      return _buildEmptyState();
-    }
+    final List<Report> reports = _controller.reports;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.side,
-        AppSpacing.s16,
-        AppSpacing.side,
-        AppSpacing.s24,
-      ),
-      children: <Widget>[
-        for (final Report report in _controller.reports) ...<Widget>[
-          StudentChatRow(
-            name: _displayName(report),
-            initials: _initials(report),
-            lastMessage: _lastMessage(report),
-            timeLabel: _timeLabel(report.createdAt),
-            hasUnread: _controller.isUnread(report),
-            onTap: () => _openConversation(report),
+    return RefreshIndicator(
+      onRefresh: _controller.refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.side,
+          AppSpacing.s16,
+          AppSpacing.side,
+          AppSpacing.s24,
+        ),
+        children: <Widget>[
+          Text('Cari kode tiket', style: AppTextStyles.h3),
+          const SizedBox(height: AppSpacing.s8),
+          TextField(
+            controller: _searchController,
+            onChanged: _controller.setQuery,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(hintText: 'RA-XXXX-XXXX'),
           ),
-          const SizedBox(height: AppSpacing.s12),
+          const SizedBox(height: AppSpacing.s16),
+          _buildFilterRow(),
+          const SizedBox(height: AppSpacing.s16),
+          if (_controller.allReports.isEmpty)
+            _buildEmptyState()
+          else if (reports.isEmpty) ...<Widget>[
+            _buildNoMatchingConversations(),
+            const SizedBox(height: AppSpacing.s16),
+            _buildCta(),
+          ] else ...<Widget>[
+            for (final Report report in reports) ...<Widget>[
+              StudentChatRow(
+                ticketCode: report.ticketCode,
+                initials: _ticketCodeInitials(report.ticketCode),
+                lastMessage: _lastMessage(report),
+                timeLabel: _timeLabel(report.createdAt),
+                hasUnread: _controller.isUnread(report),
+                onTap: () => _openConversation(report),
+              ),
+              const SizedBox(height: AppSpacing.s12),
+            ],
+            const SizedBox(height: AppSpacing.s4),
+            _buildCta(),
+          ],
         ],
-        const SizedBox(height: AppSpacing.s4),
-        _buildCta(),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildFilterRow() {
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: <Widget>[
+          for (final StudentChatFilter filter
+              in StudentChatFilter.values) ...<Widget>[
+            _ChatFilterChip(
+              label: filter.label,
+              selected: _controller.filter == filter,
+              onTap: () => _controller.setFilter(filter),
+            ),
+            const SizedBox(width: AppSpacing.s8),
+          ],
+        ],
+      ),
     );
   }
 
@@ -170,7 +212,7 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
   }
 
   Widget _buildEmptyState() {
-    return SingleChildScrollView(
+    return Padding(
       padding: const EdgeInsets.all(AppSpacing.s24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -218,6 +260,17 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
     );
   }
 
+  Widget _buildNoMatchingConversations() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s32),
+      child: Text(
+        'Tidak ada percakapan yang cocok dengan pencarian atau filter.',
+        textAlign: TextAlign.center,
+        style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+      ),
+    );
+  }
+
   Widget _buildErrorState() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.s24),
@@ -259,28 +312,9 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
     );
   }
 
-  /// Nama lawan bicara pada baris percakapan.
-  ///
-  /// Nama guru dimasking database; untuk laporan yang belum ada guru yang
-  /// menanganinya ditampilkan sebagai "Counselling" sesuai prototype.
-  String _displayName(Report report) {
-    final String teacher = report.displayTeacherName.trim();
-    if (teacher.isNotEmpty) return teacher;
-    if (report.isHandled) return 'Guru Anonim';
-    return 'Counselling';
-  }
-
-  String _initials(Report report) {
-    final String name = _displayName(report);
-    final List<String> parts = name
-        .split(RegExp(r'\s+'))
-        .where((String part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return 'C';
-    if (parts.length == 1) {
-      return parts.first.substring(0, 1).toUpperCase();
-    }
-    return (parts.first.substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
+  String _ticketCodeInitials(String ticketCode) {
+    final int end = ticketCode.length < 2 ? ticketCode.length : 2;
+    return ticketCode.substring(0, end).toUpperCase();
   }
 
   /// Cuplikan pesan terakhir pada baris percakapan.
@@ -304,12 +338,54 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
       return '$hh:$mm';
     }
     final DateTime yesterday = now.subtract(const Duration(days: 1));
-    final bool isYesterday = date.year == yesterday.year &&
+    final bool isYesterday =
+        date.year == yesterday.year &&
         date.month == yesterday.month &&
         date.day == yesterday.day;
     if (isYesterday) return 'Kemarin';
     final String dd = date.day.toString().padLeft(2, '0');
     final String mm = date.minute.toString().padLeft(2, '0');
     return '$dd/$date.month $mm';
+  }
+}
+
+class _ChatFilterChip extends StatelessWidget {
+  const _ChatFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : AppColors.white,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: selected ? AppColors.primary : const Color(0xFFD5DCE4),
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: Container(
+          height: 44,
+          constraints: const BoxConstraints(minWidth: 64),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: AppTextStyles.body.copyWith(
+              color: selected ? AppColors.white : AppColors.text,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

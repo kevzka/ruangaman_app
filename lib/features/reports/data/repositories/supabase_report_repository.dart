@@ -39,6 +39,7 @@ class SupabaseReportRepository implements ReportRepository {
     String description = '',
     ReportCategory category = ReportCategory.lainnya,
     bool isAnonymous = true,
+    ReportOrigin origin = ReportOrigin.form,
   }) async {
     try {
       final Map<String, dynamic>? data = await client.rpc(
@@ -48,6 +49,7 @@ class SupabaseReportRepository implements ReportRepository {
           'p_description': description,
           'p_category': category.value,
           'p_anonymous': isAnonymous,
+          'p_origin': origin.value,
         },
       );
       if (data == null) {
@@ -112,6 +114,7 @@ class SupabaseReportRepository implements ReportRepository {
       final List<Map<String, dynamic>> rows = await client
           .from(_reportsView)
           .select(_reportColumns)
+          .eq('origin', ReportOrigin.form.value)
           .order('created_at', ascending: false);
       return ReportResult<List<Report>>.success(
         rows.map(Report.fromRow).toList(growable: false),
@@ -121,6 +124,26 @@ class SupabaseReportRepository implements ReportRepository {
     } catch (_) {
       return const ReportResult<List<Report>>.failure(
         'Gagal memuat daftar laporan.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<List<Report>>> teacherChatReports() async {
+    try {
+      final List<Map<String, dynamic>> rows = await client
+          .from(_reportsView)
+          .select(_reportColumns)
+          .eq('origin', ReportOrigin.chat.value)
+          .order('created_at', ascending: false);
+      return ReportResult<List<Report>>.success(
+        rows.map(Report.fromRow).toList(growable: false),
+      );
+    } on PostgrestException catch (error) {
+      return ReportResult<List<Report>>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<List<Report>>.failure(
+        'Gagal memuat daftar percakapan.',
       );
     }
   }
@@ -154,11 +177,54 @@ class SupabaseReportRepository implements ReportRepository {
       final List<Map<String, dynamic>> rows = await client
           .from(_reportsView)
           .select(_reportColumns)
+          .eq('origin', ReportOrigin.chat.value)
           .order('created_at', ascending: false);
 
       final List<Report> reports = rows
           .map(Report.fromRow)
           .where((Report report) => report.isHandled)
+          .toList(growable: false);
+
+      final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
+      for (final Report report in reports) {
+        final ReportResult<List<ReportMessage>> messagesResult = await messages(
+          report.id,
+        );
+        if (!messagesResult.isSuccess) continue;
+        final List<ReportMessage> threadMessages =
+            messagesResult.data ?? <ReportMessage>[];
+        summaries.add(_summarize(report, threadMessages));
+      }
+
+      summaries.sort((TeacherThreadSummary a, TeacherThreadSummary b) {
+        final DateTime aTime = a.lastMessageAt ?? a.report.createdAt;
+        final DateTime bTime = b.lastMessageAt ?? b.report.createdAt;
+        return bTime.compareTo(aTime);
+      });
+
+      return ReportResult<List<TeacherThreadSummary>>.success(summaries);
+    } on PostgrestException catch (error) {
+      return ReportResult<List<TeacherThreadSummary>>.failure(
+        _readableError(error.message),
+      );
+    } catch (_) {
+      return const ReportResult<List<TeacherThreadSummary>>.failure(
+        'Gagal memuat daftar percakapan.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<List<TeacherThreadSummary>>> teacherChatThreads() async {
+    try {
+      final List<Map<String, dynamic>> rows = await client
+          .from(_reportsView)
+          .select(_reportColumns)
+          .eq('origin', ReportOrigin.chat.value)
+          .order('created_at', ascending: false);
+
+      final List<Report> reports = rows
+          .map(Report.fromRow)
           .toList(growable: false);
 
       final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
@@ -337,9 +403,13 @@ class SupabaseReportRepository implements ReportRepository {
         .order('created_at', ascending: false)
         .limit(1);
     if (rows.isEmpty) {
-      return const ReportResult<ReportMessage>.failure('Pesan tidak ditemukan.');
+      return const ReportResult<ReportMessage>.failure(
+        'Pesan tidak ditemukan.',
+      );
     }
-    return ReportResult<ReportMessage>.success(ReportMessage.fromRow(rows.first));
+    return ReportResult<ReportMessage>.success(
+      ReportMessage.fromRow(rows.first),
+    );
   }
 
   @override
@@ -375,11 +445,38 @@ class SupabaseReportRepository implements ReportRepository {
   }
 
   @override
+  Stream<List<Report>> watchMyReports() {
+    return _watchTable(
+      table: 'reports',
+      channelName: 'student-reports-live',
+      read: myReports,
+    );
+  }
+
+  @override
   Stream<List<TeacherThreadSummary>> watchTeacherThreads() {
     return _watchTable<TeacherThreadSummary>(
       table: 'reports',
       channelName: 'teacher-threads-live',
       read: teacherThreads,
+    );
+  }
+
+  @override
+  Stream<List<Report>> watchTeacherChatReports() {
+    return _watchTable<Report>(
+      table: 'reports',
+      channelName: 'teacher-chat-reports-live',
+      read: teacherChatReports,
+    );
+  }
+
+  @override
+  Stream<List<TeacherThreadSummary>> watchTeacherChatThreads() {
+    return _watchTable<TeacherThreadSummary>(
+      table: 'reports',
+      channelName: 'teacher-chat-threads-live',
+      read: teacherChatThreads,
     );
   }
 
@@ -472,7 +569,8 @@ class SupabaseReportRepository implements ReportRepository {
 
   static const String _reportColumns =
       'id, ticket_code, title, description, category, is_student_anonymous, '
-      'status, created_at, updated_at, claimed_at, resolved_at, '
+      'status, origin, is_claimed, created_at, updated_at, claimed_at, '
+      'resolved_at, '
       'last_message_at, last_message_preview, student_id, student_name, '
       'assigned_teacher_id, teacher_name';
 

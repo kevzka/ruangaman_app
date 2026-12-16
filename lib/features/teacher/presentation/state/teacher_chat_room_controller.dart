@@ -40,7 +40,18 @@ class TeacherChatRoomController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   /// True bila guru lain sudah mengklaim laporan ini lebih dulu.
+  ///
+  /// View bermasking menyembunyikan `assigned_teacher_id` milik guru lain
+  /// (menjadi NULL), sehingga deteksi dari data memakai kombinasi
+  /// `isClaimed == true && assignedTeacherId == null`. Deteksi dari pesan
+  /// error RPC tetap dipertahankan sebagai fallback.
   bool get isClaimedByOtherTeacher {
+    final Report? report = _report;
+    if (report != null &&
+        report.isClaimed &&
+        report.assignedTeacherId == null) {
+      return true;
+    }
     final String? message = _errorMessage;
     if (message == null) return false;
     return message.toLowerCase().contains('already claimed');
@@ -105,7 +116,8 @@ class TeacherChatRoomController extends ChangeNotifier {
       _messages = <ReportMessage>[..._messages, message];
     }
 
-    // Status bisa berubah menjadi claimed lewat RPC reply-and-claim.
+    // Klaim terisi lewat RPC reply-and-claim; muat ulang laporan agar
+    // is_claimed pada tampilan ikut terbarui.
     final ReportResult<Report> refreshed = await _repository.reportById(
       _report!.id,
     );

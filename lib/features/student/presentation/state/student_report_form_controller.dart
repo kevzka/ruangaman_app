@@ -221,6 +221,7 @@ class StudentReportFormController extends ChangeNotifier {
       description: _buildDescription(),
       category: _incidentType?.category ?? ReportCategory.lainnya,
       isAnonymous: _isAnonymous,
+      origin: ReportOrigin.form,
     );
 
     _isSubmitting = false;

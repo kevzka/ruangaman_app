@@ -17,23 +17,24 @@ enum TeacherReportFilter {
   /// Label yang tampil pada chip filter.
   final String label;
 
-  /// Status laporan yang dicakup filter ini.
-  List<ReportStatus> get statuses {
+  /// True bila laporan masuk dalam filter ini.
+  ///
+  /// Dengan model baru (`is_claimed` terpisah dari `status`), tiket yang
+  /// sudah diklaim guru tetap berstatus `open`. Karena itu:
+  /// - Baru     = status `open` dan belum diklaim guru mana pun.
+  /// - Diproses = sudah diklaim (atau in_progress) dan belum selesai.
+  /// - Selesai  = status `resolved`.
+  bool matches(Report report) {
     switch (this) {
       case TeacherReportFilter.semua:
-        return <ReportStatus>[
-          ReportStatus.open,
-          ReportStatus.claimed,
-          ReportStatus.inProgress,
-          ReportStatus.resolved,
-          ReportStatus.closed,
-        ];
+        return true;
       case TeacherReportFilter.baru:
-        return <ReportStatus>[ReportStatus.open];
+        return report.status == ReportStatus.open && !report.isClaimed;
       case TeacherReportFilter.diproses:
-        return <ReportStatus>[ReportStatus.claimed, ReportStatus.inProgress];
+        return report.isInProgress ||
+            report.status == ReportStatus.inProgress;
       case TeacherReportFilter.selesai:
-        return <ReportStatus>[ReportStatus.resolved, ReportStatus.closed];
+        return report.status == ReportStatus.resolved;
     }
   }
 }
@@ -80,8 +81,12 @@ enum TeacherReportCategoryFilter {
 /// Controller halaman "Laporan" guru (G3).
 ///
 /// Sumber data: view bermasking `reports_masked` lewat
-/// [ReportRepository.teacherReports] (antrean `open` + klaim guru ini),
-/// plus subscription realtime `reports-live`.
+/// [ReportRepository.teacherReports] (tiket Form Laporan yang terlihat
+/// guru), plus subscription realtime `reports-live`.
+///
+/// Halaman ini hanya menampilkan tiket yang dibuat lewat **Form Laporan**
+/// (`origin = 'form'`). Ticket Chat Langsung ditangani di halaman "Pesan"
+/// guru (G5).
 ///
 /// Filter (status, jenis kejadian, rentang tanggal) dan pencarian kode
 /// tiket dijalankan di sisi klien terhadap data yang sudah dimuat, sehingga
@@ -210,12 +215,12 @@ class TeacherReportListController extends ChangeNotifier {
 
   /// Menerapkan seluruh filter pada daftar laporan.
   List<Report> _applyFilters(List<Report> source) {
-    final List<ReportStatus> allowedStatuses = _filter.statuses;
     final List<ReportCategory>? allowedCategories =
         _categoryFilter?.categories;
 
     return source.where((Report report) {
-      if (!allowedStatuses.contains(report.status)) return false;
+      if (!report.isFromForm) return false;
+      if (!_filter.matches(report)) return false;
 
       if (allowedCategories != null &&
           !allowedCategories.contains(report.category)) {

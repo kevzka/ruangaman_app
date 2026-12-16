@@ -32,7 +32,7 @@ class ReportController extends ChangeNotifier {
     _isLoading = false;
     notifyListeners();
 
-    _subscription ??= _repository.watchReports().listen(
+    _subscription ??= _repository.watchMyReports().listen(
       (List<Report> data) {
         _reports = data;
         notifyListeners();

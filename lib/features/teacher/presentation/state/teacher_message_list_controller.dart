@@ -12,7 +12,8 @@ import 'teacher_read_state.dart';
 /// frame `G5` dan `G5READ` (360 x 800).
 ///
 /// Data berasal dari Supabase:
-/// - Daftar percakapan = thread yang sudah diklaim guru ini, dibaca lewat
+/// - Daftar percakapan = SELURUH ticket Chat Langsung
+///   (`origin = 'chat'`), termasuk yang belum diklaim guru, dibaca lewat
 ///   view bermasking `reports_masked` (+ `report_messages_masked`).
 /// - Jumlah pesan belum dibaca = pesan siswa yang dikirim setelah balasan
 ///   terakhir guru pada thread tersebut.
@@ -52,7 +53,7 @@ class TeacherMessageListController extends ChangeNotifier {
     _isLoading = false;
     notifyListeners();
 
-    _subscription ??= _repository.watchTeacherThreads().listen(
+    _subscription ??= _repository.watchTeacherChatThreads().listen(
       (List<TeacherThreadSummary> data) {
         _threads = _sort(data);
         notifyListeners();
@@ -67,7 +68,7 @@ class TeacherMessageListController extends ChangeNotifier {
 
   Future<void> _refresh() async {
     final ReportResult<List<TeacherThreadSummary>> result =
-        await _repository.teacherThreads();
+        await _repository.teacherChatThreads();
     if (!result.isSuccess) {
       _errorMessage = result.errorMessage;
       notifyListeners();
