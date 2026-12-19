@@ -55,12 +55,16 @@ abstract class ReportRepository {
   /// siswa yang belum dibalas.
   Future<ReportResult<List<TeacherThreadSummary>>> teacherThreads();
 
-  /// Ringkasan seluruh percakapan yang berasal dari Chat Langsung
-  /// (`origin = 'chat'`), termasuk thread yang belum diklaim guru.
+  /// Ringkasan Chat Langsung (`origin = 'chat'`), termasuk yang belum
+  /// diklaim guru.
   ///
-  /// Dipakai oleh halaman "Pesan" guru (G5) agar tiket yang masih
-  /// menunggu klaim tetap terlihat oleh guru.
+  /// Dipakai untuk antrean Chat Langsung pada Beranda Guru.
   Future<ReportResult<List<TeacherThreadSummary>>> teacherChatThreads();
+
+  /// Ringkasan semua laporan yang memiliki setidaknya satu pesan.
+  ///
+  /// Dipakai oleh halaman "Pesan" guru; tidak membatasi asal laporan.
+  Future<ReportResult<List<TeacherThreadSummary>>> teacherMessageThreads();
 
   /// Ambil satu laporan berdasarkan id (dibatasi RLS).
   Future<ReportResult<Report>> reportById(String reportId);
@@ -101,6 +105,9 @@ abstract class ReportRepository {
 
   /// Stream realtime untuk seluruh percakapan Chat Langsung (G5).
   Stream<List<TeacherThreadSummary>> watchTeacherChatThreads();
+
+  /// Stream ringkasan semua laporan yang memiliki pesan.
+  Stream<List<TeacherThreadSummary>> watchTeacherMessageThreads();
 
   /// Stream realtime untuk daftar ticket Chat Langsung yang terlihat guru.
   Stream<List<Report>> watchTeacherChatReports();

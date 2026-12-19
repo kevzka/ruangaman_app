@@ -227,24 +227,7 @@ class SupabaseReportRepository implements ReportRepository {
           .map(Report.fromRow)
           .toList(growable: false);
 
-      final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
-      for (final Report report in reports) {
-        final ReportResult<List<ReportMessage>> messagesResult = await messages(
-          report.id,
-        );
-        if (!messagesResult.isSuccess) continue;
-        final List<ReportMessage> threadMessages =
-            messagesResult.data ?? <ReportMessage>[];
-        summaries.add(_summarize(report, threadMessages));
-      }
-
-      summaries.sort((TeacherThreadSummary a, TeacherThreadSummary b) {
-        final DateTime aTime = a.lastMessageAt ?? a.report.createdAt;
-        final DateTime bTime = b.lastMessageAt ?? b.report.createdAt;
-        return bTime.compareTo(aTime);
-      });
-
-      return ReportResult<List<TeacherThreadSummary>>.success(summaries);
+      return _summarizeReports(reports);
     } on PostgrestException catch (error) {
       return ReportResult<List<TeacherThreadSummary>>.failure(
         _readableError(error.message),
@@ -254,6 +237,61 @@ class SupabaseReportRepository implements ReportRepository {
         'Gagal memuat daftar percakapan.',
       );
     }
+  }
+
+  @override
+  Future<ReportResult<List<TeacherThreadSummary>>>
+  teacherMessageThreads() async {
+    try {
+      final List<Map<String, dynamic>> rows = await client
+          .from(_reportsView)
+          .select(_reportColumns)
+          .order('created_at', ascending: false);
+
+      final List<Report> reports = rows
+          .map(Report.fromRow)
+          .toList(growable: false);
+
+      return _summarizeReports(reports, onlyWithMessages: true);
+    } on PostgrestException catch (error) {
+      return ReportResult<List<TeacherThreadSummary>>.failure(
+        _readableError(error.message),
+      );
+    } catch (_) {
+      return const ReportResult<List<TeacherThreadSummary>>.failure(
+        'Gagal memuat daftar pesan.',
+      );
+    }
+  }
+
+  Future<ReportResult<List<TeacherThreadSummary>>> _summarizeReports(
+    List<Report> reports, {
+    bool onlyWithMessages = false,
+  }) async {
+    final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
+    for (final Report report in reports) {
+      final ReportResult<List<ReportMessage>> messagesResult = await messages(
+        report.id,
+      );
+      if (!messagesResult.isSuccess) {
+        return ReportResult<List<TeacherThreadSummary>>.failure(
+          messagesResult.errorMessage ?? 'Gagal memuat pesan.',
+        );
+      }
+
+      final List<ReportMessage> threadMessages =
+          messagesResult.data ?? <ReportMessage>[];
+      if (onlyWithMessages && threadMessages.isEmpty) continue;
+      summaries.add(_summarize(report, threadMessages));
+    }
+
+    summaries.sort((TeacherThreadSummary a, TeacherThreadSummary b) {
+      final DateTime aTime = a.lastMessageAt ?? a.report.createdAt;
+      final DateTime bTime = b.lastMessageAt ?? b.report.createdAt;
+      return bTime.compareTo(aTime);
+    });
+
+    return ReportResult<List<TeacherThreadSummary>>.success(summaries);
   }
 
   /// Menghitung jumlah pesan siswa yang belum dibalas guru.
@@ -477,6 +515,15 @@ class SupabaseReportRepository implements ReportRepository {
       table: 'reports',
       channelName: 'teacher-chat-threads-live',
       read: teacherChatThreads,
+    );
+  }
+
+  @override
+  Stream<List<TeacherThreadSummary>> watchTeacherMessageThreads() {
+    return _watchTable<TeacherThreadSummary>(
+      table: 'reports',
+      channelName: 'teacher-message-threads-live',
+      read: teacherMessageThreads,
     );
   }
 

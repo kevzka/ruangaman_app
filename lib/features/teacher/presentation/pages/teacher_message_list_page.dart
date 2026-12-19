@@ -17,8 +17,7 @@ import '../widgets/teacher_conversation_row.dart';
 /// (semua pesan sudah dibaca) — 360 x 800.
 ///
 /// Isi halaman:
-/// - Header "Pesan" dengan ringkasan jumlah percakapan belum dibaca.
-/// - Aksi "Tandai semua dibaca" pada header.
+/// - Header ringkas, pencarian kode tiket, dan filter status percakapan.
 /// - Daftar percakapan: kode tiket, cuplikan pesan terakhir, waktu, dan
 ///   lencana jumlah pesan belum dibaca.
 ///
@@ -32,11 +31,14 @@ class TeacherMessageListPage extends StatefulWidget {
 
 class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
   late final TeacherMessageListController _controller;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _controller = TeacherMessageListController(ReportScope.read(context).repository);
+    _controller = TeacherMessageListController(
+      ReportScope.read(context).repository,
+    );
     _controller.addListener(_onChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _controller.start());
   }
@@ -49,6 +51,7 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
   void dispose() {
     _controller.removeListener(_onChanged);
     _controller.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -82,58 +85,27 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
   }
 
   Widget _buildHeader() {
-    final int unread = _controller.unreadConversationCount;
-    final bool allRead = !_controller.hasUnread;
-
     return Container(
       width: double.infinity,
-      color: AppColors.backgroundMint,
+      color: AppColors.white,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.side,
-        AppSpacing.s16,
+        AppSpacing.s12,
         AppSpacing.side,
-        AppSpacing.s16,
+        AppSpacing.s12,
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Pesan',
-                  style: AppTextStyles.h1,
-                ),
-                const SizedBox(height: AppSpacing.s4),
-                Text(
-                  allRead
-                      ? 'Semua pesan sudah dibaca'
-                      : '$unread percakapan belum dibaca',
-                  style: AppTextStyles.body.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+          Text('Pesan', style: AppTextStyles.h3.copyWith(fontSize: 18)),
+          const SizedBox(height: 2),
+          Text(
+            _controller.hasUnread
+                ? '${_controller.threads.length} percakapan · '
+                      '${_controller.unreadConversationCount} belum dibaca'
+                : '${_controller.threads.length} percakapan',
+            style: AppTextStyles.small.copyWith(color: AppColors.textSecondary),
           ),
-          if (!allRead)
-            TextButton(
-              onPressed: _controller.markAllAsRead,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                minimumSize: const Size(44, 44),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
-              ),
-              child: Text(
-                'Tandai semua\ndibaca',
-                textAlign: TextAlign.right,
-                style: AppTextStyles.small.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -148,31 +120,85 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
       return _buildErrorState();
     }
 
-    if (_controller.threads.isEmpty) {
-      return _buildEmptyState();
-    }
+    final List<TeacherThreadSummary> threads = _controller.visibleThreads;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.side,
-        AppSpacing.s16,
-        AppSpacing.side,
-        AppSpacing.s24,
-      ),
-      children: <Widget>[
-        for (final TeacherThreadSummary thread in _controller.threads) ...<Widget>[
-          TeacherConversationRow(
-            ticketCode: thread.ticketCode,
-            preview: thread.lastMessagePreview ?? thread.report.title,
-            timeLabel: _timeLabel(
-              thread.lastMessageAt ?? thread.report.createdAt,
-            ),
-            unreadCount: _controller.unreadOf(thread),
-            onTap: () => _openConversation(thread),
+    return RefreshIndicator(
+      onRefresh: _controller.refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.side,
+          AppSpacing.s16,
+          AppSpacing.side,
+          AppSpacing.s24,
+        ),
+        children: <Widget>[
+          Text('Cari kode tiket', style: AppTextStyles.h3),
+          const SizedBox(height: AppSpacing.s8),
+          TextField(
+            controller: _searchController,
+            onChanged: _controller.setQuery,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(hintText: 'RA-XXXX-XXXX'),
           ),
-          const SizedBox(height: AppSpacing.s12),
+          const SizedBox(height: AppSpacing.s16),
+          _buildFilterRow(),
+          if (_controller.hasUnread) ...<Widget>[
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _controller.markAllAsRead,
+                icon: const Icon(Icons.done_all_rounded, size: 18),
+                label: const Text('Tandai semua dibaca'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s8,
+                  ),
+                ),
+              ),
+            ),
+          ] else
+            const SizedBox(height: AppSpacing.s16),
+          if (_controller.threads.isEmpty)
+            _buildEmptyState()
+          else if (threads.isEmpty)
+            _buildNoMatchingConversations()
+          else
+            for (final TeacherThreadSummary thread in threads) ...<Widget>[
+              TeacherConversationRow(
+                ticketCode: thread.ticketCode,
+                preview: thread.lastMessagePreview ?? thread.report.title,
+                timeLabel: _timeLabel(
+                  thread.lastMessageAt ?? thread.report.createdAt,
+                ),
+                unreadCount: _controller.unreadOf(thread),
+                onTap: () => _openConversation(thread),
+              ),
+              const SizedBox(height: AppSpacing.s12),
+            ],
         ],
-      ],
+      ),
+    );
+  }
+
+  Widget _buildFilterRow() {
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: <Widget>[
+          for (final TeacherMessageFilter filter
+              in TeacherMessageFilter.values) ...<Widget>[
+            _MessageFilterChip(
+              label: filter.label,
+              selected: _controller.filter == filter,
+              onTap: () => _controller.setFilter(filter),
+            ),
+            const SizedBox(width: AppSpacing.s8),
+          ],
+        ],
+      ),
     );
   }
 
@@ -201,10 +227,12 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
             Text('Belum ada percakapan', style: AppTextStyles.h2),
             const SizedBox(height: AppSpacing.s8),
             Text(
-              'Laporan yang kamu tangani akan muncul di sini. '
+              'Percakapan yang memiliki pesan akan muncul di sini. '
               'Percakapan siswa selalu dirahasiakan.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
           ],
         ),
@@ -231,7 +259,9 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
               _controller.errorMessage ??
                   'Periksa koneksi internetmu lalu coba lagi.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: AppSpacing.s24),
             SizedBox(
@@ -255,6 +285,17 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
     );
   }
 
+  Widget _buildNoMatchingConversations() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s32),
+      child: Text(
+        'Tidak ada percakapan yang cocok dengan pencarian atau filter.',
+        textAlign: TextAlign.center,
+        style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+      ),
+    );
+  }
+
   /// Label waktu: "HH:MM" untuk hari ini, "Kemarin" untuk kemarin.
   String _timeLabel(DateTime value) {
     final DateTime now = DateTime.now();
@@ -267,12 +308,54 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
       return '$hh:$mm';
     }
     final DateTime yesterday = now.subtract(const Duration(days: 1));
-    final bool isYesterday = date.year == yesterday.year &&
+    final bool isYesterday =
+        date.year == yesterday.year &&
         date.month == yesterday.month &&
         date.day == yesterday.day;
     if (isYesterday) return 'Kemarin';
     final String dd = date.day.toString().padLeft(2, '0');
     final String mm = date.minute.toString().padLeft(2, '0');
     return '$dd/$date.month $mm';
+  }
+}
+
+class _MessageFilterChip extends StatelessWidget {
+  const _MessageFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primary : AppColors.white,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: selected ? AppColors.primary : const Color(0xFFD5DCE4),
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: Container(
+          height: 44,
+          constraints: const BoxConstraints(minWidth: 64),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: AppTextStyles.body.copyWith(
+              color: selected ? AppColors.white : AppColors.text,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

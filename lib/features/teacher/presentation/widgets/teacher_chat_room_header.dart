@@ -65,9 +65,9 @@ class TeacherChatRoomHeader extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.card),
               ),
               child: const Icon(
-                Icons.keyboard_double_arrow_up_rounded,
+                Icons.chevron_left_rounded,
                 color: AppColors.text,
-                size: 22,
+                size: 26,
               ),
             ),
           ),

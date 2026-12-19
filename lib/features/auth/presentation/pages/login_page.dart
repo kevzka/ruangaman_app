@@ -106,7 +106,7 @@ class _LoginPageState extends State<LoginPage> {
                 label: 'Nomor HP',
                 hintText: '08123456789',
                 controller: _identifierController,
-                keyboardType: TextInputType.text,
+                keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() {}),
               ),
