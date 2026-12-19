@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/entities/report.dart';
+import '../../domain/entities/report_evidence.dart';
 import '../../domain/repositories/report_repository.dart';
+import '../services/evidence_uploader.dart';
 
 /// Implementasi repository laporan berbasis Supabase.
 ///
@@ -21,6 +23,9 @@ import '../../domain/repositories/report_repository.dart';
 ///   `.select()` pada tabel — hasilnya `column does not exist` dari
 ///   PostgreSQL. Pola yang dipakai: insert ke tabel, lalu baca hasilnya
 ///   kembali melalui view bermasking.
+/// - Metadata bukti disimpan ke tabel `report_evidence` TANPA kolom
+///   `uploaded_by` (diisi trigger server); bucket `report-evidence` privat,
+///   jadi unduhan hanya lewat signed URL.
 class SupabaseReportRepository implements ReportRepository {
   SupabaseReportRepository({SupabaseClient? client}) : _client = client;
 
@@ -32,6 +37,12 @@ class SupabaseReportRepository implements ReportRepository {
 
   static const String _reportsView = 'reports_masked';
   static const String _messagesView = 'report_messages_masked';
+  static const String _evidenceTable = 'report_evidence';
+
+  /// Kolom `report_evidence` yang ber-grant ke klien (tanpa `uploaded_by`).
+  static const String _evidenceColumns =
+      'id, report_id, storage_path, file_name, mime_type, file_size, '
+      'created_at';
 
   @override
   Future<ReportResult<Report>> createReport({
@@ -469,6 +480,95 @@ class SupabaseReportRepository implements ReportRepository {
     } catch (_) {
       return const ReportResult<Report>.failure(
         'Status laporan gagal diperbarui.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<ReportEvidence>> saveEvidenceMetadata({
+    required String reportId,
+    required String storagePath,
+    required String fileName,
+    required String mimeType,
+    required int fileSizeBytes,
+  }) async {
+    try {
+      // Tanpa `uploaded_by`: kolom itu diisi trigger dari auth.uid() server.
+      await client.from(_evidenceTable).insert(<String, dynamic>{
+        'report_id': reportId,
+        'storage_path': storagePath,
+        'file_name': fileName,
+        'mime_type': mimeType,
+        'file_size': fileSizeBytes,
+      });
+
+      final List<Map<String, dynamic>> rows = await client
+          .from(_evidenceTable)
+          .select(_evidenceColumns)
+          .eq('report_id', reportId)
+          .eq('storage_path', storagePath)
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (rows.isEmpty) {
+        return const ReportResult<ReportEvidence>.failure(
+          'Bukti terkirim, tetapi gagal dicatat — guru mungkin tidak '
+          'melihat bukti ini.',
+        );
+      }
+      return ReportResult<ReportEvidence>.success(
+        ReportEvidence.fromRow(rows.first),
+      );
+    } on PostgrestException catch (error) {
+      return ReportResult<ReportEvidence>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<ReportEvidence>.failure(
+        'Bukti terkirim, tetapi gagal dicatat — guru mungkin tidak '
+        'melihat bukti ini.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<List<ReportEvidence>>> evidences(String reportId) async {
+    try {
+      final List<Map<String, dynamic>> rows = await client
+          .from(_evidenceTable)
+          .select(_evidenceColumns)
+          .eq('report_id', reportId)
+          .order('created_at', ascending: true);
+      return ReportResult<List<ReportEvidence>>.success(
+        rows.map(ReportEvidence.fromRow).toList(growable: false),
+      );
+    } on PostgrestException catch (error) {
+      return ReportResult<List<ReportEvidence>>.failure(
+        _readableError(error.message),
+      );
+    } catch (_) {
+      return const ReportResult<List<ReportEvidence>>.failure(
+        'Gagal memuat daftar bukti.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<String>> evidenceDownloadUrl(
+    String storagePath, {
+    int expiresInSeconds = 3600,
+  }) async {
+    try {
+      final String url = await client.storage
+          .from(EvidenceUploader.bucketId)
+          .createSignedUrl(storagePath, expiresInSeconds);
+      return ReportResult<String>.success(url);
+    } on StorageException catch (error) {
+      return ReportResult<String>.failure(
+        error.message.isEmpty
+            ? 'Gagal menyiapkan tautan unduhan bukti.'
+            : 'Gagal menyiapkan tautan unduhan bukti.',
+      );
+    } catch (_) {
+      return const ReportResult<String>.failure(
+        'Gagal menyiapkan tautan unduhan bukti.',
       );
     }
   }

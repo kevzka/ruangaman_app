@@ -1,10 +1,32 @@
 import 'package:antibully_app/features/reports/domain/entities/report.dart';
 import 'package:antibully_app/features/student/presentation/state/student_report_form_controller.dart';
+import 'package:antibully_app/features/student/presentation/widgets/report_form_widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/fake_report_repository.dart';
 
 void main() {
+  testWidgets('bukti terlampir bisa dibatalkan', (WidgetTester tester) async {
+    bool removed = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReportEvidenceUploader(
+            hasEvidence: true,
+            onPick: () {},
+            onRemove: () => removed = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Bukti terlampir'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    expect(removed, isTrue);
+  });
+
   Report buildReport() {
     return Report(
       id: 'r-1',

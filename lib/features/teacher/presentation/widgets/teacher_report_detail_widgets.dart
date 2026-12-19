@@ -107,15 +107,27 @@ class ReportStatusBadge extends StatelessWidget {
   }
 }
 
-/// Baris nama berkas bukti (ikon dokumen + nama berkas).
+/// Baris berkas bukti (ikon dokumen + nama berkas), dapat diketuk untuk
+/// mengunduh lewat signed URL.
 class EvidenceFileTile extends StatelessWidget {
-  const EvidenceFileTile({super.key, required this.fileName});
+  const EvidenceFileTile({
+    super.key,
+    required this.fileName,
+    this.subtitle,
+    this.onTap,
+  });
 
   final String fileName;
 
+  /// Keterangan tambahan, mis. ukuran berkas.
+  final String? subtitle;
+
+  /// Bila disediakan, tile dapat diketuk (unduh bukti).
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final Widget content = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.s12,
@@ -126,7 +138,6 @@ class EvidenceFileTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.input),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
           const Icon(
             Icons.insert_drive_file_outlined,
@@ -134,16 +145,44 @@ class EvidenceFileTile extends StatelessWidget {
             color: AppColors.textSecondary,
           ),
           const SizedBox(width: AppSpacing.s8),
-          Flexible(
-            child: Text(
-              fileName,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.textSecondary,
-              ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  fileName,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.body.copyWith(color: AppColors.text),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: AppTextStyles.small.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+              ],
             ),
           ),
+          if (onTap != null) ...<Widget>[
+            const SizedBox(width: AppSpacing.s8),
+            const Icon(
+              Icons.download_rounded,
+              size: 18,
+              color: AppColors.primary,
+            ),
+          ],
         ],
+      ),
+    );
+
+    if (onTap == null) return content;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        child: content,
       ),
     );
   }

@@ -166,10 +166,12 @@ class ReportEvidenceUploader extends StatelessWidget {
     super.key,
     required this.hasEvidence,
     required this.onPick,
+    required this.onRemove,
   });
 
   final bool hasEvidence;
   final VoidCallback onPick;
+  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -223,6 +225,19 @@ class ReportEvidenceUploader extends StatelessWidget {
                   ],
                 ),
               ),
+              if (hasEvidence)
+                TextButton.icon(
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: const Text('Batal'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s8,
+                    ),
+                    minimumSize: const Size(0, 40),
+                  ),
+                ),
             ],
           ),
         ),
@@ -410,7 +425,10 @@ class ReportLocationSheet extends StatelessWidget {
             const SizedBox(height: AppSpacing.s24),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
-              child: Text('Pilih lokasi atau platform', style: AppTextStyles.h2),
+              child: Text(
+                'Pilih lokasi atau platform',
+                style: AppTextStyles.h2,
+              ),
             ),
             const SizedBox(height: AppSpacing.s12),
             Flexible(

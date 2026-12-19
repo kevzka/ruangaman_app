@@ -1,4 +1,5 @@
 import '../entities/report.dart';
+import '../entities/report_evidence.dart';
 
 /// Hasil operasi laporan: sukses atau gagal dengan pesan ramah pengguna.
 class ReportResult<T> {
@@ -89,6 +90,30 @@ abstract class ReportRepository {
   Future<ReportResult<Report>> updateStatus({
     required String reportId,
     required ReportStatus status,
+  });
+
+  /// Menyimpan metadata satu berkas bukti setelah berhasil diunggah ke
+  /// bucket `report-evidence`.
+  ///
+  /// Kolom `uploaded_by` diisi trigger server — klien tidak boleh
+  /// mengirimnya. Dipanggil SETELAH [EvidenceUploader.upload] sukses.
+  Future<ReportResult<ReportEvidence>> saveEvidenceMetadata({
+    required String reportId,
+    required String storagePath,
+    required String fileName,
+    required String mimeType,
+    required int fileSizeBytes,
+  });
+
+  /// Daftar berkas bukti pada satu laporan (hanya kolom ber-grant).
+  Future<ReportResult<List<ReportEvidence>>> evidences(String reportId);
+
+  /// Signed URL unduhan sementara untuk satu berkas bukti.
+  ///
+  /// Bucket bersifat privat sehingga `getPublicUrl` tidak dapat dipakai.
+  Future<ReportResult<String>> evidenceDownloadUrl(
+    String storagePath, {
+    int expiresInSeconds,
   });
 
   /// Stream realtime untuk perubahan laporan.

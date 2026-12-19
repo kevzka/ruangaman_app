@@ -1,4 +1,5 @@
 import 'package:antibully_app/features/reports/domain/entities/report.dart';
+import 'package:antibully_app/features/reports/domain/entities/report_evidence.dart';
 import 'package:antibully_app/features/reports/domain/repositories/report_repository.dart';
 
 /// Repository laporan palsu untuk unit test.
@@ -11,11 +12,22 @@ class FakeReportRepository implements ReportRepository {
     this.sendDelay = Duration.zero,
     this.failOnSend = false,
     this.myReportsUpdates = const Stream<List<Report>>.empty(),
+    this.evidenceList = const <ReportEvidence>[],
+    this.failOnSaveEvidence = false,
   });
 
   final List<Report> reports;
   final List<ReportMessage> messageList;
   final Stream<List<Report>> myReportsUpdates;
+
+  /// Daftar bukti yang dikembalikan `evidences`.
+  List<ReportEvidence> evidenceList;
+
+  /// Bila true, `saveEvidenceMetadata` selalu gagal.
+  final bool failOnSaveEvidence;
+
+  /// Metadata bukti terakhir yang disimpan.
+  ReportEvidence? lastSavedEvidence;
 
   /// Laporan yang dikembalikan saat `createReport` dipanggil.
   final Report? createdReport;
@@ -270,4 +282,50 @@ class FakeReportRepository implements ReportRepository {
   @override
   Stream<List<ReportMessage>> watchMessages(String reportId) =>
       const Stream<List<ReportMessage>>.empty();
+
+  @override
+  Future<ReportResult<ReportEvidence>> saveEvidenceMetadata({
+    required String reportId,
+    required String storagePath,
+    required String fileName,
+    required String mimeType,
+    required int fileSizeBytes,
+  }) async {
+    if (failOnSaveEvidence) {
+      return const ReportResult<ReportEvidence>.failure(
+        'Bukti gagal dicatat.',
+      );
+    }
+    final ReportEvidence evidence = ReportEvidence(
+      id: 'ev-${lastSavedEvidence == null ? 1 : 2}',
+      reportId: reportId,
+      storagePath: storagePath,
+      fileName: fileName,
+      mimeType: mimeType,
+      fileSizeBytes: fileSizeBytes,
+      createdAt: DateTime.now(),
+    );
+    lastSavedEvidence = evidence;
+    evidenceList = <ReportEvidence>[...evidenceList, evidence];
+    return ReportResult<ReportEvidence>.success(evidence);
+  }
+
+  @override
+  Future<ReportResult<List<ReportEvidence>>> evidences(String reportId) async {
+    return ReportResult<List<ReportEvidence>>.success(
+      evidenceList
+          .where((ReportEvidence e) => e.reportId == reportId)
+          .toList(growable: false),
+    );
+  }
+
+  @override
+  Future<ReportResult<String>> evidenceDownloadUrl(
+    String storagePath, {
+    int expiresInSeconds = 3600,
+  }) async {
+    return ReportResult<String>.success(
+      'https://example.test/signed/$storagePath',
+    );
+  }
 }

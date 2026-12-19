@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/di/report_scope.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../features/reports/domain/entities/report.dart';
+import '../../../../features/reports/domain/entities/report_evidence.dart';
+import '../../../../features/reports/domain/repositories/report_repository.dart';
 import '../../../../shared/widgets/bottom_nav.dart';
 import '../state/teacher_report_detail_controller.dart';
 import '../widgets/teacher_report_detail_widgets.dart';
@@ -30,6 +33,16 @@ import '../widgets/teacher_report_detail_widgets.dart';
 ///
 /// Data laporan dan status berasal dari Supabase (view bermasking
 /// `reports_masked` + RPC `teacher_update_report_status`).
+///
+/// Kartu "Bukti" punya beberapa pesan berbeda (Bahasa Indonesia):
+/// - Ada berkas: daftar berkas yang bisa diunduh.
+/// - Query gagal: pesan error + tombol "Coba lagi".
+/// - Laporan belum diklaim + metadata "Bukti: Dilampirkan": berkas
+///   tersembunyi sampai guru mengklaim (RLS melindungi privasi pelapor) —
+///   bukan "laporan lama".
+/// - Diklaim guru lain: berkas hanya terlihat guru yang menangani.
+/// - Diklaim oleh sendiri tapi tetap kosong: benar-benar laporan lama
+///   (metadata tanpa berkas di `report_evidence`).
 class TeacherReportDetailPage extends StatefulWidget {
   const TeacherReportDetailPage({super.key, required this.ticketCode});
 
@@ -408,7 +421,7 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
         const SizedBox(height: AppSpacing.s12),
         _buildNarrativeCard(report),
         const SizedBox(height: AppSpacing.s12),
-        _buildEvidenceCard(),
+        _buildEvidenceCard(report),
         const SizedBox(height: AppSpacing.s16),
         _buildInternalNote(),
         if (_controller.statusNotice != null) ...<Widget>[
@@ -524,40 +537,118 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
     );
   }
 
-  Widget _buildEvidenceCard() {
-    final List<String> files = _controller.evidenceFiles;
-    final bool hasEvidence =
-        files.isNotEmpty ||
+  Widget _buildEvidenceCard(Report report) {
+    final List<ReportEvidence> evidences = _controller.evidences;
+    final String? evidenceError = _controller.evidenceError;
+    final bool hasMetadataEvidence =
         _controller.evidenceLabel.toLowerCase() == 'dilampirkan';
-    final int count = files.isEmpty ? (hasEvidence ? 1 : 0) : files.length;
 
     return ReportDetailCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            hasEvidence ? 'Bukti ($count berkas)' : 'Bukti',
+            evidences.isNotEmpty
+                ? 'Bukti (${evidences.length} berkas)'
+                : 'Bukti',
             style: AppTextStyles.h3,
           ),
           const SizedBox(height: AppSpacing.s12),
-          if (!hasEvidence)
+          if (evidences.isNotEmpty)
+            for (final ReportEvidence evidence in evidences) ...<Widget>[
+              EvidenceFileTile(
+                fileName: evidence.fileName,
+                subtitle: evidence.sizeLabel,
+                onTap: () => _downloadEvidence(evidence),
+              ),
+              const SizedBox(height: AppSpacing.s8),
+            ]
+          else if (evidenceError != null) ...<Widget>[
             Text(
-              'Tidak ada berkas bukti yang dilampirkan.',
+              'Gagal memuat daftar bukti: $evidenceError',
+              style: AppTextStyles.small.copyWith(color: AppColors.danger),
+            ),
+            const SizedBox(height: AppSpacing.s8),
+            TextButton(
+              onPressed: _controller.retryEvidence,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                minimumSize: const Size(44, 44),
+              ),
+              child: const Text('Coba lagi'),
+            ),
+          ]
+          else if (hasMetadataEvidence && !report.isClaimed)
+            Text(
+              'Bukti tercatat dilampirkan. Berkas tersembunyi sampai kamu '
+              'mengklaim laporan ini (melindungi privasi pelapor).',
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            )
+          else if (hasMetadataEvidence && !_controller.isAssignedToMe)
+            Text(
+              'Berkas bukti hanya dapat dilihat guru yang menangani '
+              'laporan ini.',
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            )
+          else if (hasMetadataEvidence)
+            Text(
+              'Bukti tercatat dilampirkan, tetapi berkasnya tidak dapat '
+              'ditampilkan (laporan lama).',
               style: AppTextStyles.body.copyWith(
                 color: AppColors.textSecondary,
               ),
             )
           else
-            for (final String file
-                in files.isEmpty
-                    ? <String>['bukti terlampir']
-                    : files) ...<Widget>[
-              EvidenceFileTile(fileName: file),
-              const SizedBox(height: AppSpacing.s8),
-            ],
+            Text(
+              'Tidak ada berkas bukti yang dilampirkan.',
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  /// Menyiapkan signed URL dari repository lalu membukanya (unduh bukti).
+  Future<void> _downloadEvidence(ReportEvidence evidence) async {
+    final ReportResult<String> result = await _controller.downloadUrl(evidence);
+    if (!mounted) return;
+
+    if (!result.isSuccess || result.data == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.errorMessage ?? 'Gagal menyiapkan tautan unduhan bukti.',
+          ),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+
+    try {
+      final bool launched = await launchUrl(
+        Uri.parse(result.data!),
+        mode: LaunchMode.externalApplication,
+        webOnlyWindowName: '_blank',
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tidak dapat membuka tautan unduhan.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tidak dapat membuka tautan unduhan.')),
+        );
+      }
+    }
   }
 
   Widget _buildInternalNote() {

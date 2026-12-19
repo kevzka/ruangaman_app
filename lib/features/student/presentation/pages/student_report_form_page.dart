@@ -9,7 +9,9 @@ import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../features/reports/data/services/evidence_uploader.dart';
+import '../../../../features/reports/domain/entities/report_evidence.dart';
 import '../../../../features/reports/domain/entities/report.dart';
+import '../../../../features/reports/domain/repositories/report_repository.dart';
 import '../state/student_report_form_controller.dart';
 import '../widgets/report_form_widgets.dart';
 
@@ -81,7 +83,23 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
       );
       if (picked == null) return;
       final Uint8List bytes = await picked.readAsBytes();
+
+      // Validasi sesuai konfigurasi bucket `report-evidence`:
+      // maksimal 5 MB, hanya JPEG/PNG/WebP/PDF.
+      final String? invalidMessage =
+          EvidenceUploader.sizeError(bytes.length) ??
+          EvidenceUploader.extensionError(picked.name);
       if (!mounted) return;
+      if (invalidMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(invalidMessage),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        return;
+      }
+
       setState(() {
         _evidenceBytes = bytes;
         _evidenceName = picked.name;
@@ -91,6 +109,12 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
       if (!mounted) return;
       _showError('Gagal membuka galeri. Coba lagi.');
     }
+  }
+
+  void _removeEvidence() {
+    _evidenceBytes = null;
+    _evidenceName = 'bukti.png';
+    _controller.setHasEvidence(false);
   }
 
   void _pickOccurredAt() async {
@@ -141,19 +165,64 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
       return;
     }
 
-    // Bukti bersifat opsional: bila gagal diunggah, laporan tetap terkirim.
-    if (_evidenceBytes != null) {
-      final EvidenceUploader uploader = EvidenceUploader();
-      await uploader.upload(
-        reportId: report.id,
-        bytes: _evidenceBytes!,
-        fileName: _evidenceName,
-      );
-    }
+    await _uploadEvidence(report);
 
     if (!mounted) return;
     context.pushReplacement(
       '${AppRoutes.studentReportSent}?kode=${report.ticketCode}',
+    );
+  }
+
+  /// Mengunggah bukti (bila siswa memilihnya) lalu mencatat metadatanya ke
+  /// tabel `report_evidence`.
+  ///
+  /// Bukti bersifat opsional: kegagalan tidak membatalkan laporan yang sudah
+  /// terkirim, tetapi kegagalan TIDAK boleh diam-diam — siswa selalu melihat
+  /// notifikasi, lalu tetap diarahkan ke S3.
+  Future<void> _uploadEvidence(Report report) async {
+    final Uint8List? bytes = _evidenceBytes;
+    if (bytes == null) return;
+
+    final EvidenceUploadResult result = await EvidenceUploader().upload(
+      reportId: report.id,
+      bytes: bytes,
+      fileName: _evidenceName,
+    );
+    if (!mounted) return;
+
+    if (!result.isSuccess) {
+      _showEvidenceNotice(
+        'Bukti gagal diunggah — laporan tetap terkirim tanpa bukti.',
+      );
+      return;
+    }
+
+    // Tanpa `uploaded_by`: kolom itu diisi trigger server dari auth.uid().
+    final ReportResult<ReportEvidence> saved =
+        await ReportScope.read(context).repository.saveEvidenceMetadata(
+      reportId: report.id,
+      storagePath: result.objectPath!,
+      fileName: _evidenceName,
+      mimeType: result.mimeType!,
+      fileSizeBytes: result.fileSizeBytes!,
+    );
+    if (!mounted) return;
+
+    if (!saved.isSuccess) {
+      _showEvidenceNotice(
+        'Bukti terkirim, tetapi gagal dicatat — guru mungkin tidak '
+        'melihat bukti ini.',
+      );
+    }
+  }
+
+  /// Notifikasi non-blocking yang tetap terlihat setelah berpindah ke S3.
+  void _showEvidenceNotice(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 4),
+      ),
     );
   }
 
@@ -471,6 +540,7 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
         ReportEvidenceUploader(
           hasEvidence: _controller.hasEvidence,
           onPick: _pickEvidence,
+          onRemove: _removeEvidence,
         ),
         const SizedBox(height: AppSpacing.s24),
         const ReportPrivacyNotice(),
