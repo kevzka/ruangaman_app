@@ -14,16 +14,16 @@
 //      atau dengan parameter baris perintah:
 //
 //        dart run tool/reset_database.dart --mode=semua --skip-seed
-//        dart run tool/reset_database.dart --mode=tiket --dry-run
+//        dart run tool/reset_database.dart --mode=hanyaTiket --dry-run
 //        dart run tool/reset_database.dart --mode=semua --yes
 //
 // MODE yang tersedia (lihat enum ModeReset):
-//   semua        -> hapus tiket, pesan, profil, akun auth, dan storage
-//   tanpaProfil  -> hapus tiket, pesan, dan storage; profil + akun auth DISIMPAN
-//   hanyaTiket   -> hapus tiket + pesan saja; profil, akun, storage DISIMPAN
+//   semua        -> hapus tiket, bukti, pesan, profil, akun auth, dan storage
+//   tanpaProfil  -> hapus tiket, bukti, pesan, dan storage; profil + akun auth DISIMPAN
+//   hanyaTiket   -> hapus tiket, bukti + pesan; profil, akun, storage lain DISIMPAN
 //   hanyaProfil  -> hapus profil + akun auth; tiket, pesan, storage DISIMPAN
 //   kustom       -> pakai toggle manual (kHapusTiket, kHapusPesan, kHapusProfil,
-//                   kHapusAkunAuth, kHapusStorage)
+//                   kHapusAkunAuth, kHapusStorage); bukti ikut kHapusTiket
 //
 // CATATAN PENTING
 //   - Skrip ini memakai Supabase Management API, yang butuh personal access
@@ -63,36 +63,21 @@ const bool kDryRun = false;
 /// Kalau true, skrip tidak meminta konfirmasi interaktif.
 const bool kSkipKonfirmasi = false;
 
-/// Password untuk seluruh akun uji di bawah.
+/// Password bersama untuk akun seed development saja.
 const String kPasswordAkunUji = 'RuangAman123';
 
 /// Akun uji yang dibuat ulang setelah reset.
 ///
 /// Kosongkan list ini kalau tidak ingin membuat akun uji sama sekali.
 ///
-/// Password akun uji HANYA untuk development. Wajib diganti sebelum aplikasi
-/// dipakai user sungguhan.
 const List<AkunUji> kAkunUji = <AkunUji>[
   AkunUji(
-    email: 'siswa.budi@sma-1.sch.id',
-    fullName: 'Budi Santoso',
+    phone: '085252756457',
+    fullName: 'kevin aptastudent',
     role: 'student',
   ),
-  AkunUji(
-    email: 'siswa.dewi@sma-1.sch.id',
-    fullName: 'Dewi Lestari',
-    role: 'student',
-  ),
-  AkunUji(
-    email: 'guru.andi@sma-1.sch.id',
-    fullName: 'Andi Prasetyo, S.Pd.',
-    role: 'teacher',
-  ),
-  AkunUji(
-    email: 'guru.siti@sma-1.sch.id',
-    fullName: 'Siti Rahmawati, S.Pd.',
-    role: 'teacher',
-  ),
+  AkunUji(phone: '08123456789', fullName: 'pakep1', role: 'teacher'),
+  AkunUji(phone: '08987654321', fullName: 'pakep2', role: 'teacher'),
 ];
 
 // =============================================================================
@@ -120,16 +105,18 @@ enum ModeReset {
 /// Satu akun uji yang dibuat ulang setelah reset.
 class AkunUji {
   const AkunUji({
-    required this.email,
+    required this.phone,
     required this.fullName,
     required this.role,
   });
 
-  final String email;
+  final String phone;
   final String fullName;
 
   /// 'student' atau 'teacher'.
   final String role;
+
+  String get email => 'hp$phone@sma-1.sch.id';
 }
 
 /// Rencana kerja yang sudah dihitung dari mode + toggle.
@@ -137,6 +124,7 @@ class Rencana {
   const Rencana({
     required this.hapusTiket,
     required this.hapusPesan,
+    required this.hapusEvidence,
     required this.hapusProfil,
     required this.hapusAkunAuth,
     required this.hapusStorage,
@@ -144,6 +132,7 @@ class Rencana {
 
   final bool hapusTiket;
   final bool hapusPesan;
+  final bool hapusEvidence;
   final bool hapusProfil;
   final bool hapusAkunAuth;
   final bool hapusStorage;
@@ -151,6 +140,7 @@ class Rencana {
   bool get kosong =>
       !hapusTiket &&
       !hapusPesan &&
+      !hapusEvidence &&
       !hapusProfil &&
       !hapusAkunAuth &&
       !hapusStorage;
@@ -159,6 +149,7 @@ class Rencana {
     final List<String> items = <String>[];
     if (hapusTiket) items.add('tiket (reports)');
     if (hapusPesan) items.add('pesan (report_messages)');
+    if (hapusEvidence) items.add('bukti (report_evidence + storage)');
     if (hapusProfil) items.add('profil (profiles)');
     if (hapusAkunAuth) items.add('akun auth (auth.users)');
     if (hapusStorage) items.add('berkas storage');
@@ -225,7 +216,9 @@ Future<List<Map<String, dynamic>>> jalankanSql(
   final HttpClient client = HttpClient();
   try {
     final HttpClientRequest req = await client.postUrl(
-      Uri.parse('https://api.supabase.com/v1/projects/$kProjectRef/database/query'),
+      Uri.parse(
+        'https://api.supabase.com/v1/projects/$kProjectRef/database/query',
+      ),
     );
     req.headers.set('Authorization', 'Bearer $token');
     req.headers.set('Content-Type', 'application/json');
@@ -261,17 +254,20 @@ Future<Map<String, int>> hitungBaris({required String token}) async {
     'select '
     '(select count(*) from public.reports)::int as reports, '
     '(select count(*) from public.report_messages)::int as report_messages, '
+    '(select count(*) from public.report_evidence)::int as report_evidence, '
     '(select count(*) from public.profiles)::int as profiles, '
     '(select count(*) from auth.users)::int as auth_users, '
     '(select count(*) from storage.objects)::int as storage_objects;',
     token: token,
   );
 
-  final Map<String, dynamic> baris =
-      hasil.isEmpty ? <String, dynamic>{} : hasil.first;
+  final Map<String, dynamic> baris = hasil.isEmpty
+      ? <String, dynamic>{}
+      : hasil.first;
   return <String, int>{
     'reports': (baris['reports'] as num?)?.toInt() ?? 0,
     'report_messages': (baris['report_messages'] as num?)?.toInt() ?? 0,
+    'report_evidence': (baris['report_evidence'] as num?)?.toInt() ?? 0,
     'profiles': (baris['profiles'] as num?)?.toInt() ?? 0,
     'auth_users': (baris['auth_users'] as num?)?.toInt() ?? 0,
     'storage_objects': (baris['storage_objects'] as num?)?.toInt() ?? 0,
@@ -290,7 +286,9 @@ Future<List<AkunUji>> akunYangBelumAda({
       "where email = '${sqlText(a.email)}';",
       token: token,
     );
-    final int jumlah = hasil.isEmpty ? 0 : ((hasil.first['n'] as num?)?.toInt() ?? 0);
+    final int jumlah = hasil.isEmpty
+        ? 0
+        : ((hasil.first['n'] as num?)?.toInt() ?? 0);
     if (jumlah < 1) {
       belumAda.add(a);
     }
@@ -311,11 +309,11 @@ Future<void> buatAkunUji({
     final String meta = jsonEncode(<String, dynamic>{
       'role': a.role,
       'full_name': a.fullName,
+      'phone': a.phone,
     });
-
     await jalankanSql(
       'insert into auth.users ('
-      'instance_id, id, aud, role, email, encrypted_password, '
+      'instance_id, id, aud, role, email, phone, encrypted_password, '
       'email_confirmed_at, confirmation_token, recovery_token, '
       'email_change_token_new, email_change, email_change_token_current, '
       'phone_change, phone_change_token, reauthentication_token, '
@@ -325,6 +323,7 @@ Future<void> buatAkunUji({
       'gen_random_uuid(), '
       "'authenticated', 'authenticated', "
       "'${sqlText(a.email)}', "
+      "'${sqlText(a.phone)}', "
       "crypt('${sqlText(kPasswordAkunUji)}', gen_salt('bf')), "
       "now(), '', '', '', '', '', '', '', '', "
       "'{\"provider\":\"email\",\"providers\":[\"email\"]}', "
@@ -352,15 +351,17 @@ Future<void> buatAkunUji({
     // Profil biasanya dibuat otomatis oleh trigger handle_new_user.
     // Dikoreksi manual bila trigger tidak berjalan.
     await jalankanSql(
-      'insert into public.profiles (id, role, full_name, email, is_active) '
+      'insert into public.profiles (id, role, full_name, email, phone, is_active) '
       "select u.id, '${sqlText(a.role)}'::public.user_role, "
-      "'${sqlText(a.fullName)}', u.email, true "
+      "'${sqlText(a.fullName)}', u.email, '${sqlText(a.phone)}', true "
       "from auth.users u where u.email = '${sqlText(a.email)}' "
-      'on conflict (id) do nothing;',
+      'on conflict (id) do update set '
+      'role = excluded.role, full_name = excluded.full_name, '
+      'email = excluded.email, phone = excluded.phone, is_active = true;',
       token: token,
     );
 
-    log('  + akun uji dibuat: ${a.email} (${a.role})');
+    log('  + akun seed dibuat: ${a.phone} (${a.role})');
   }
 }
 
@@ -369,8 +370,23 @@ Future<void> jalankanReset({
   required String token,
   required Rencana rencana,
 }) async {
-  // Urutan penting: pesan & tiket dulu (FK ke profiles), lalu profil,
-  // lalu akun auth (auth.users melcascade ke profiles).
+  // Urutan penting: hapus metadata dan berkas bukti sebelum tiket terkait,
+  // lalu pesan, tiket, profil, dan akun auth.
+  if (rencana.hapusEvidence) {
+    await jalankanSql('delete from public.report_evidence;', token: token);
+    log('  - report_evidence dihapus');
+
+    if (!rencana.hapusStorage) {
+      await jalankanSql(
+        'begin; '
+        "set local storage.allow_delete_query = 'true'; "
+        "delete from storage.objects where bucket_id = 'report-evidence'; "
+        'commit;',
+        token: token,
+      );
+      log('  - berkas bukti dihapus dari storage');
+    }
+  }
   if (rencana.hapusPesan) {
     await jalankanSql('delete from public.report_messages;', token: token);
     log('  - report_messages dihapus');
@@ -410,6 +426,7 @@ Rencana rencanaDariMode(ModeReset mode) {
       return const Rencana(
         hapusTiket: true,
         hapusPesan: true,
+        hapusEvidence: true,
         hapusProfil: true,
         hapusAkunAuth: true,
         hapusStorage: true,
@@ -418,6 +435,7 @@ Rencana rencanaDariMode(ModeReset mode) {
       return const Rencana(
         hapusTiket: true,
         hapusPesan: true,
+        hapusEvidence: true,
         hapusProfil: false,
         hapusAkunAuth: false,
         hapusStorage: true,
@@ -426,6 +444,7 @@ Rencana rencanaDariMode(ModeReset mode) {
       return const Rencana(
         hapusTiket: true,
         hapusPesan: true,
+        hapusEvidence: true,
         hapusProfil: false,
         hapusAkunAuth: false,
         hapusStorage: false,
@@ -434,6 +453,7 @@ Rencana rencanaDariMode(ModeReset mode) {
       return const Rencana(
         hapusTiket: false,
         hapusPesan: false,
+        hapusEvidence: false,
         hapusProfil: true,
         hapusAkunAuth: true,
         hapusStorage: false,
@@ -442,6 +462,7 @@ Rencana rencanaDariMode(ModeReset mode) {
       return const Rencana(
         hapusTiket: kHapusTiket,
         hapusPesan: kHapusPesan,
+        hapusEvidence: kHapusTiket,
         hapusProfil: kHapusProfil,
         hapusAkunAuth: kHapusAkunAuth,
         hapusStorage: kHapusStorage,
@@ -456,8 +477,8 @@ Rencana rencanaDariMode(ModeReset mode) {
 Future<void> main(List<String> args) async {
   final String argMode = ambilArg(args, '--mode=') ?? '';
   final bool dryRun = args.contains('--dry-run') || kDryRun;
-  final bool skipKonfirmasi = args.contains('--yes') || args.contains('-y') ||
-      kSkipKonfirmasi;
+  final bool skipKonfirmasi =
+      args.contains('--yes') || args.contains('-y') || kSkipKonfirmasi;
   final bool skipSeed = args.contains('--skip-seed');
 
   ModeReset mode = kMode;
@@ -532,19 +553,19 @@ Future<void> main(List<String> args) async {
   try {
     await jalankanReset(token: token, rencana: rencana);
 
-    // if (!skipSeed && kAkunUji.isNotEmpty) {
-      // log('');
-      // log('Menyiapkan akun uji...');
-      // final List<AkunUji> belumAda = await akunYangBelumAda(
-      //   token: token,
-      //   akun: kAkunUji,
-      // );
-      // if (belumAda.isEmpty) {
-      //   log('  semua akun uji sudah ada, dilewati');
-      // } else {
-      //   await buatAkunUji(token: token, akun: belumAda);
-      // }
-    // }
+    if (!skipSeed && rencana.hapusAkunAuth && kAkunUji.isNotEmpty) {
+      log('');
+      log('Menyiapkan akun seed...');
+      final List<AkunUji> belumAda = await akunYangBelumAda(
+        token: token,
+        akun: kAkunUji,
+      );
+      if (belumAda.isEmpty) {
+        log('  semua akun seed sudah ada, dilewati');
+      } else {
+        await buatAkunUji(token: token, akun: belumAda);
+      }
+    }
   } on StateError catch (e) {
     logError(e.message);
     exitCode = 1;
@@ -563,10 +584,10 @@ Future<void> main(List<String> args) async {
 
   log('');
   log('Reset selesai.');
-  if (!skipSeed && kAkunUji.isNotEmpty) {
-    log('Akun uji (password sementara: $kPasswordAkunUji):');
+  if (!skipSeed && rencana.hapusAkunAuth && kAkunUji.isNotEmpty) {
+    log('Akun seed (password development: $kPasswordAkunUji):');
     for (final AkunUji a in kAkunUji) {
-      log('  ${a.role.padRight(7)} | ${a.email}');
+      log('  ${a.role.padRight(7)} | ${a.phone} (${a.email})');
     }
   }
 }

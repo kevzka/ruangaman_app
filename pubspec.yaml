@@ -7,11 +7,13 @@ environment:
   sdk: ^3.10.4
 
 dependencies:
+  cached_network_image: ^3.4.1
   flutter:
     sdk: flutter
   go_router: ^17.5.0
   http: ^1.6.0
   image_picker: ^1.2.3
+  photo_view: ^0.15.0
   supabase_flutter: ^2.18.3
   url_launcher: ^6.3.2
 

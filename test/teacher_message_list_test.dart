@@ -2,7 +2,6 @@ import 'package:antibully_app/app/di/report_scope.dart';
 import 'package:antibully_app/features/reports/domain/entities/report.dart';
 import 'package:antibully_app/features/teacher/presentation/pages/teacher_message_list_page.dart';
 import 'package:antibully_app/features/teacher/presentation/state/teacher_message_list_controller.dart';
-import 'package:antibully_app/features/teacher/presentation/state/teacher_read_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,10 +28,6 @@ Report buildClaimedReport({
 }
 
 void main() {
-  setUp(() {
-    TeacherReadState.reset();
-  });
-
   testWidgets('menampilkan daftar percakapan dari database', (
     WidgetTester tester,
   ) async {
@@ -147,7 +142,7 @@ void main() {
     expect(find.text('RA-0000-0002'), findsOneWidget);
   });
 
-  test('controller menandai percakapan sudah dibaca', () async {
+  test('tombol tandai semua menyimpan batas baca ke repository', () async {
     final FakeReportRepository repository = FakeReportRepository(
       reports: <Report>[
         buildClaimedReport(id: 'r1', ticketCode: 'RA-0000-0001'),
@@ -170,9 +165,10 @@ void main() {
     expect(controller.threads.length, 1);
     expect(controller.unreadConversationCount, 1);
 
-    controller.markAsRead('r1');
+    await controller.markAllAsRead();
     expect(controller.unreadConversationCount, 0);
     expect(controller.hasUnread, isFalse);
+    expect(repository.teacherReadCursors['r1'], 'm1');
 
     controller.dispose();
   });

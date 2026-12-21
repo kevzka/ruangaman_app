@@ -25,13 +25,15 @@ import '../../../reports/domain/repositories/report_repository.dart';
 /// Bukti: <bukti>
 /// ```
 ///
-/// Catatan penting soal bukti: RLS membuat berkas bukti hanya terlihat
-/// oleh guru yang ditugaskan. Bila laporan belum diklaim siapa pun, query
-/// `evidences` SUKSES tetapi mengembalikan 0 baris — itu bukan error.
-/// Karena itu controller membedakan [evidenceError] (query gagal, bisa
-/// dicoba ulang lewat [retryEvidence]) dari daftar kosong (sukses tapi
-/// tidak ada baris yang terlihat), dan memuat ulang bukti setelah status
-/// berubah karena klaim otomatis membuka akses baca bukti.
+/// Catatan penting soal bukti: sejak migration
+/// `teacher_evidence_unclaimed_read` (20261220133321), SEMUA guru dapat
+/// membaca bukti laporan yang BELUM diklaim (`assigned_teacher_id IS
+/// NULL`). Setelah diklaim, hanya siswa pemilik dan guru yang ditugaskan
+/// yang dapat membacanya. Daftar kosong kini berarti memang tidak ada
+/// berkas yang tercatat — itu bukan error. Controller tetap membedakan
+/// [evidenceError] (query gagal, bisa dicoba ulang lewat [retryEvidence])
+/// dari daftar kosong, dan memuat ulang bukti setelah status berubah
+/// karena keadaan klaim bisa berpindah.
 ///
 /// Label "Bukti: Dilampirkan" dari deskripsi hanya dipakai sebagai
 /// fallback untuk laporan lama yang berkasnya belum tercatat di
@@ -81,8 +83,8 @@ class TeacherReportDetailController extends ChangeNotifier {
   List<ReportEvidence> get evidences => _evidences;
 
   /// Pesan error terakhir saat memuat daftar bukti, atau null bila query
-  /// sukses (termasuk sukses dengan daftar kosong karena RLS menyaring
-  /// baris untuk guru yang belum ditugaskan).
+  /// sukses (termasuk sukses dengan daftar kosong karena memang tidak ada
+  /// berkas yang tercatat).
   String? get evidenceError => _evidenceError;
 
   /// True bila laporan ditugaskan ke guru yang sedang login.
@@ -119,8 +121,8 @@ class TeacherReportDetailController extends ChangeNotifier {
     _evidenceError = null;
 
     // Kegagalan memuat bukti tidak fatal, tetapi TIDAK ditelan diam-diam:
-    // UI membedakan "gagal memuat" dari "sukses tapi tidak ada berkas yang
-    // terlihat" (RLS menyaring baris untuk guru yang belum ditugaskan).
+    // UI membedakan "gagal memuat" dari "sukses tapi memang tidak ada
+    // berkas yang tercatat".
     await _loadEvidences();
 
     _isLoading = false;
@@ -162,9 +164,9 @@ class TeacherReportDetailController extends ChangeNotifier {
     _report = result.data;
     _statusNotice =
         'Status laporan diubah menjadi ${_report!.status.label}.';
-    // Mengubah status dari `open` otomatis mengklaim laporan, dan klaim
-    // membuka akses baca bukti (RLS). Muat ulang daftarnya tanpa menunggu
-    // pengguna membuka ulang halaman.
+    // Mengubah status bisa mengubah keadaan klaim (mis. mengklaim atau
+    // melepas tiket). Muat ulang daftar bukti tanpa menunggu pengguna
+    // membuka ulang halaman.
     await _loadEvidences();
     notifyListeners();
     return true;
@@ -194,8 +196,8 @@ class TeacherReportDetailController extends ChangeNotifier {
     }
   }
 
-  /// Mencoba memuat ulang daftar bukti, mis. setelah gagal atau setelah
-  /// laporan baru saja diklaim sehingga akses baca bukti terbuka.
+  /// Mencoba memuat ulang daftar bukti, mis. setelah query gagal atau
+  /// setelah keadaan klaim berubah.
   Future<void> retryEvidence() async {
     if (_report == null) return;
     await _loadEvidences();

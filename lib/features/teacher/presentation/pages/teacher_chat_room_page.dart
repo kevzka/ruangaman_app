@@ -34,6 +34,7 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
   final TextEditingController _composerController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   late final TeacherChatRoomController _controller;
+  String? _lastReadErrorShown;
 
   @override
   void initState() {
@@ -51,6 +52,19 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
     if (!mounted) return;
     setState(() {});
     _scrollToBottom();
+
+    final String? readError = _controller.readErrorMessage;
+    if (readError != null && readError != _lastReadErrorShown) {
+      _lastReadErrorShown = readError;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('Status baca gagal disimpan: $readError')),
+        );
+      });
+    } else if (readError == null) {
+      _lastReadErrorShown = null;
+    }
   }
 
   void _scrollToBottom() {
@@ -214,7 +228,10 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
               ),
               ListTile(
                 title: Text('Tandai sudah dibaca', style: AppTextStyles.body),
-                onTap: () => Navigator.of(context).pop(),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await _controller.markAsRead();
+                },
               ),
               ListTile(
                 title: Text('Tutup laporan', style: AppTextStyles.body),

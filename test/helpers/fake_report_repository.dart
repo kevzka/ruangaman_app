@@ -19,6 +19,7 @@ class FakeReportRepository implements ReportRepository {
   final List<Report> reports;
   final List<ReportMessage> messageList;
   final Stream<List<Report>> myReportsUpdates;
+  final Map<String, String> teacherReadCursors = <String, String>{};
 
   /// Daftar bukti yang dikembalikan `evidences`.
   List<ReportEvidence> evidenceList;
@@ -119,26 +120,7 @@ class FakeReportRepository implements ReportRepository {
     for (final Report report in reports) {
       if (!report.isHandled) continue;
       if (!report.isFromChat) continue;
-      int lastTeacherIndex = -1;
-      for (int i = 0; i < messageList.length; i++) {
-        if (messageList[i].isFromTeacher) lastTeacherIndex = i;
-      }
-      int unread = 0;
-      for (int i = lastTeacherIndex + 1; i < messageList.length; i++) {
-        if (!messageList[i].isFromTeacher) unread++;
-      }
-      summaries.add(
-        TeacherThreadSummary(
-          report: report,
-          unreadCount: unread,
-          lastMessageAt: messageList.isEmpty
-              ? report.lastMessageAt
-              : messageList.last.createdAt,
-          lastMessagePreview: messageList.isEmpty
-              ? report.lastMessagePreview
-              : messageList.last.content,
-        ),
-      );
+      summaries.add(_summarize(report));
     }
     return ReportResult<List<TeacherThreadSummary>>.success(summaries);
   }
@@ -148,26 +130,7 @@ class FakeReportRepository implements ReportRepository {
     final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
     for (final Report report in reports) {
       if (!report.isFromChat) continue;
-      int lastTeacherIndex = -1;
-      for (int i = 0; i < messageList.length; i++) {
-        if (messageList[i].isFromTeacher) lastTeacherIndex = i;
-      }
-      int unread = 0;
-      for (int i = lastTeacherIndex + 1; i < messageList.length; i++) {
-        if (!messageList[i].isFromTeacher) unread++;
-      }
-      summaries.add(
-        TeacherThreadSummary(
-          report: report,
-          unreadCount: unread,
-          lastMessageAt: messageList.isEmpty
-              ? report.lastMessageAt
-              : messageList.last.createdAt,
-          lastMessagePreview: messageList.isEmpty
-              ? report.lastMessagePreview
-              : messageList.last.content,
-        ),
-      );
+      summaries.add(_summarize(report));
     }
     return ReportResult<List<TeacherThreadSummary>>.success(summaries);
   }
@@ -177,27 +140,9 @@ class FakeReportRepository implements ReportRepository {
   teacherMessageThreads() async {
     final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
     for (final Report report in reports) {
-      final List<ReportMessage> threadMessages = messageList
-          .where((ReportMessage message) => message.reportId == report.id)
-          .toList(growable: false);
+      final List<ReportMessage> threadMessages = _messagesFor(report.id);
       if (threadMessages.isEmpty) continue;
-
-      int lastTeacherIndex = -1;
-      for (int i = 0; i < threadMessages.length; i++) {
-        if (threadMessages[i].isFromTeacher) lastTeacherIndex = i;
-      }
-      final int unread = threadMessages
-          .skip(lastTeacherIndex + 1)
-          .where((ReportMessage message) => !message.isFromTeacher)
-          .length;
-      summaries.add(
-        TeacherThreadSummary(
-          report: report,
-          unreadCount: unread,
-          lastMessageAt: threadMessages.last.createdAt,
-          lastMessagePreview: threadMessages.last.content,
-        ),
-      );
+      summaries.add(_summarize(report, threadMessages: threadMessages));
     }
     return ReportResult<List<TeacherThreadSummary>>.success(summaries);
   }
@@ -214,7 +159,16 @@ class FakeReportRepository implements ReportRepository {
 
   @override
   Future<ReportResult<List<ReportMessage>>> messages(String reportId) async {
-    return ReportResult<List<ReportMessage>>.success(messageList);
+    return ReportResult<List<ReportMessage>>.success(_messagesFor(reportId));
+  }
+
+  @override
+  Future<ReportResult<void>> markTeacherThreadRead({
+    required String reportId,
+    required String lastMessageId,
+  }) async {
+    teacherReadCursors[reportId] = lastMessageId;
+    return const ReportResult<void>.success(null);
   }
 
   @override
@@ -255,6 +209,48 @@ class FakeReportRepository implements ReportRepository {
     required ReportStatus status,
   }) async {
     return reportById(reportId);
+  }
+
+  List<ReportMessage> _messagesFor(String reportId) {
+    final List<ReportMessage> messages = messageList
+        .where((ReportMessage message) => message.reportId == reportId)
+        .toList();
+    messages.sort((ReportMessage a, ReportMessage b) {
+      final int byCreatedAt = a.createdAt.compareTo(b.createdAt);
+      return byCreatedAt != 0 ? byCreatedAt : a.id.compareTo(b.id);
+    });
+    return messages;
+  }
+
+  TeacherThreadSummary _summarize(
+    Report report, {
+    List<ReportMessage>? threadMessages,
+  }) {
+    final List<ReportMessage> messages =
+        threadMessages ?? _messagesFor(report.id);
+    final String? lastReadId = teacherReadCursors[report.id];
+    final int lastReadIndex = lastReadId == null
+        ? -1
+        : messages.indexWhere(
+            (ReportMessage message) => message.id == lastReadId,
+          );
+    final int unread = messages
+        .asMap()
+        .entries
+        .where(
+          (MapEntry<int, ReportMessage> entry) =>
+              entry.key > lastReadIndex && !entry.value.isFromTeacher,
+        )
+        .length;
+    final ReportMessage? last = messages.isEmpty ? null : messages.last;
+
+    return TeacherThreadSummary(
+      report: report,
+      unreadCount: unread,
+      lastMessageAt: last?.createdAt ?? report.lastMessageAt,
+      lastMessagePreview: last?.content ?? report.lastMessagePreview,
+      lastMessageId: last?.id,
+    );
   }
 
   @override

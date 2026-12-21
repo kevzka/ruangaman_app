@@ -20,7 +20,7 @@ import '../widgets/teacher_stat_card.dart';
 /// - Statistik = hitungan laporan berdasarkan status.
 /// - "Perlu ditindaklanjuti" = laporan berstatus `open` dari Form Laporan.
 /// - "Pesan belum dibaca" = thread yang sudah diklaim guru ini, dengan
-///   jumlah pesan siswa yang belum dibalas.
+///   jumlah pesan siswa yang belum dibuka sejak batas baca terakhir.
 /// - "Chat perlu dibalas" = percakapan Chat Langsung yang belum diklaim.
 class TeacherHomePage extends StatefulWidget {
   const TeacherHomePage({super.key, this.name, this.phone});
@@ -111,6 +111,13 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             _buildGreeting(),
+            if (_controller.errorMessage != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.s12),
+              Text(
+                _controller.errorMessage!,
+                style: AppTextStyles.small.copyWith(color: AppColors.danger),
+              ),
+            ],
             const SizedBox(height: AppSpacing.s24),
             _buildStats(),
             const SizedBox(height: AppSpacing.s24),
@@ -165,22 +172,22 @@ class _TeacherHomePageState extends State<TeacherHomePage> {
             const SizedBox(height: AppSpacing.s12),
             Text('Pesan belum dibaca', style: AppTextStyles.h2),
             const SizedBox(height: AppSpacing.s12),
-            if (_controller.threads.isEmpty)
+            if (_controller.unreadThreads.isEmpty)
               _buildEmptyMessages()
             else
-              for (final TeacherThreadSummary thread in _controller.threads)
-                ...<Widget>[
-                  TeacherMessageRow(
-                    ticketCode: thread.ticketCode,
-                    preview: thread.lastMessagePreview ?? thread.report.title,
-                    timeLabel: _timeLabel(
-                      thread.lastMessageAt ?? thread.report.createdAt,
-                    ),
-                    unreadCount: thread.unreadCount,
-                    onTap: () => _openChatRoom(thread.ticketCode),
+              for (final TeacherThreadSummary thread
+                  in _controller.unreadThreads) ...<Widget>[
+                TeacherMessageRow(
+                  ticketCode: thread.ticketCode,
+                  preview: thread.lastMessagePreview ?? thread.report.title,
+                  timeLabel: _timeLabel(
+                    thread.lastMessageAt ?? thread.report.createdAt,
                   ),
-                  const SizedBox(height: AppSpacing.s12),
-                ],
+                  unreadCount: thread.unreadCount,
+                  onTap: () => _openChatRoom(thread.ticketCode),
+                ),
+                const SizedBox(height: AppSpacing.s12),
+              ],
             const SizedBox(height: AppSpacing.s8),
           ],
         ),

@@ -253,12 +253,13 @@ class TeacherThreadSummary {
     required this.unreadCount,
     this.lastMessageAt,
     this.lastMessagePreview,
+    this.lastMessageId,
   });
 
   /// Laporan yang menjadi thread percakapan.
   final Report report;
 
-  /// Jumlah pesan dari siswa yang belum dibalas guru.
+  /// Jumlah pesan siswa setelah batas baca terakhir guru.
   final int unreadCount;
 
   /// Waktu pesan terakhir pada thread.
@@ -266,6 +267,9 @@ class TeacherThreadSummary {
 
   /// Cuplikan pesan terakhir pada thread.
   final String? lastMessagePreview;
+
+  /// ID pesan terakhir, sebagai batas aman saat menandai thread sudah dibaca.
+  final String? lastMessageId;
 
   String get ticketCode => report.ticketCode;
 

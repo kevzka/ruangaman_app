@@ -13,6 +13,7 @@ import '../../../../features/reports/domain/repositories/report_repository.dart'
 import '../../../../shared/widgets/bottom_nav.dart';
 import '../state/teacher_report_detail_controller.dart';
 import '../widgets/teacher_report_detail_widgets.dart';
+import '../widgets/teacher_report_evidence_image.dart';
 
 /// Halaman "Detail Laporan" untuk akun guru (G4).
 ///
@@ -35,11 +36,12 @@ import '../widgets/teacher_report_detail_widgets.dart';
 /// `reports_masked` + RPC `teacher_update_report_status`).
 ///
 /// Kartu "Bukti" punya beberapa pesan berbeda (Bahasa Indonesia):
-/// - Ada berkas: daftar berkas yang bisa diunduh.
+/// - Ada berkas: daftar berkas yang bisa diunduh — termasuk untuk laporan
+///   yang BELUM diklaim, karena semua guru boleh membaca bukti tiket yang
+///   belum diklaim (migration `teacher_evidence_unclaimed_read`).
 /// - Query gagal: pesan error + tombol "Coba lagi".
-/// - Laporan belum diklaim + metadata "Bukti: Dilampirkan": berkas
-///   tersembunyi sampai guru mengklaim (RLS melindungi privasi pelapor) —
-///   bukan "laporan lama".
+/// - Belum diklaim + metadata "Bukti: Dilampirkan" tanpa berkas: berkas
+///   tidak tercatat di `report_evidence` (bukan disensor RLS).
 /// - Diklaim guru lain: berkas hanya terlihat guru yang menangani.
 /// - Diklaim oleh sendiri tapi tetap kosong: benar-benar laporan lama
 ///   (metadata tanpa berkas di `report_evidence`).
@@ -555,14 +557,18 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
           ),
           const SizedBox(height: AppSpacing.s12),
           if (evidences.isNotEmpty)
-            for (final ReportEvidence evidence in evidences) ...<Widget>[
+            if (evidences.first.isImage)
+              TeacherReportEvidenceImage(
+                key: ValueKey<String>(evidences.first.id),
+                evidence: evidences.first,
+                createSignedUrl: _controller.downloadUrl,
+              )
+            else
               EvidenceFileTile(
-                fileName: evidence.fileName,
-                subtitle: evidence.sizeLabel,
-                onTap: () => _downloadEvidence(evidence),
-              ),
-              const SizedBox(height: AppSpacing.s8),
-            ]
+                fileName: evidences.first.fileName,
+                subtitle: evidences.first.sizeLabel,
+                onTap: () => _downloadEvidence(evidences.first),
+              )
           else if (evidenceError != null) ...<Widget>[
             Text(
               'Gagal memuat daftar bukti: $evidenceError',
@@ -577,11 +583,13 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
               ),
               child: const Text('Coba lagi'),
             ),
-          ]
-          else if (hasMetadataEvidence && !report.isClaimed)
+          ] else if (hasMetadataEvidence && !report.isClaimed)
+            // Belum diklaim: guru boleh membaca semua bukti tiket yang
+            // belum diklaim, jadi daftar kosong berarti berkasnya memang
+            // tidak tercatat (bukan disensor RLS).
             Text(
-              'Bukti tercatat dilampirkan. Berkas tersembunyi sampai kamu '
-              'mengklaim laporan ini (melindungi privasi pelapor).',
+              'Bukti tercatat dilampirkan, tetapi berkasnya tidak '
+              'ditemukan pada laporan ini.',
               style: AppTextStyles.body.copyWith(
                 color: AppColors.textSecondary,
               ),

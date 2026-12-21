@@ -9,8 +9,8 @@ import '../../../../features/reports/domain/repositories/report_repository.dart'
 ///
 /// Seluruh angka dan daftar pada halaman ini berasal dari Supabase:
 /// - "Perlu ditindaklanjuti" = laporan berstatus `open` yang terlihat guru.
-/// - "Pesan belum dibaca" = thread yang sudah diklaim guru ini, dihitung dari
-///   pesan siswa yang dikirim setelah balasan terakhir guru.
+/// - "Pesan belum dibaca" = pesan siswa setelah batas baca terakhir guru
+///   pada thread yang sudah diklaim guru ini.
 /// - Statistik = hitungan laporan berdasarkan status dari data yang sama.
 ///
 /// Tidak ada lagi data contoh di memori lokal.
@@ -41,6 +41,11 @@ class TeacherHomeController extends ChangeNotifier {
 
   /// Thread yang sudah diklaim guru ini.
   List<TeacherThreadSummary> get threads => _threads;
+
+  /// Thread yang memiliki pesan siswa yang belum dibaca.
+  List<TeacherThreadSummary> get unreadThreads => _threads
+      .where((TeacherThreadSummary thread) => thread.hasUnread)
+      .toList(growable: false);
 
   /// Ticket Chat Langsung yang menunggu guru (belum ada guru yang klaim).
   List<TeacherThreadSummary> get chatQueue => _chatThreads
@@ -81,9 +86,8 @@ class TeacherHomeController extends ChangeNotifier {
     }).length;
   }
 
-  /// Jumlah thread dengan pesan siswa yang belum dibalas guru.
-  int get unreadThreadCount =>
-      _threads.where((TeacherThreadSummary thread) => thread.hasUnread).length;
+  /// Jumlah thread yang memiliki pesan siswa yang belum dibaca guru.
+  int get unreadThreadCount => unreadThreads.length;
 
   /// Seluruh ticket yang terlihat guru (Form Laporan + Chat Langsung).
   List<Report> get _allVisibleReports => <Report>[
@@ -127,8 +131,9 @@ class TeacherHomeController extends ChangeNotifier {
         _threads = _sortThreads(data);
         notifyListeners();
       },
-      onError: (Object _) {
-        // Kegagalan realtime tidak menghapus data terakhir yang tampil.
+      onError: (Object error) {
+        _errorMessage = error.toString();
+        notifyListeners();
       },
     );
 
@@ -137,8 +142,9 @@ class TeacherHomeController extends ChangeNotifier {
         _chatThreads = data;
         notifyListeners();
       },
-      onError: (Object _) {
-        // Kegagalan realtime tidak menghapus data terakhir yang tampil.
+      onError: (Object error) {
+        _errorMessage = error.toString();
+        notifyListeners();
       },
     );
   }
@@ -155,28 +161,35 @@ class TeacherHomeController extends ChangeNotifier {
     }
     _applyReports(reportsResult.data ?? <Report>[]);
 
+    String? refreshError;
     final ReportResult<List<TeacherThreadSummary>> threadsResult =
         await _repository.teacherThreads();
     if (threadsResult.isSuccess) {
       _threads = _sortThreads(threadsResult.data ?? <TeacherThreadSummary>[]);
+    } else {
+      refreshError = threadsResult.errorMessage;
     }
 
     final ReportResult<List<TeacherThreadSummary>> chatThreadsResult =
         await _repository.teacherChatThreads();
     if (chatThreadsResult.isSuccess) {
       _chatThreads = chatThreadsResult.data ?? <TeacherThreadSummary>[];
+    } else {
+      refreshError ??= chatThreadsResult.errorMessage;
     }
 
     final ReportResult<List<Report>> chatReportsResult =
         await _repository.teacherChatReports();
     if (chatReportsResult.isSuccess) {
       _chatReports = chatReportsResult.data ?? <Report>[];
+    } else {
+      refreshError ??= chatReportsResult.errorMessage;
     }
-    _errorMessage = null;
+    _errorMessage = refreshError;
     notifyListeners();
   }
 
-  /// Urutan tampilan thread: yang punya pesan belum dibalas di atas,
+  /// Urutan tampilan thread: yang punya pesan belum dibaca di atas,
   /// lalu thread terbaru.
   List<TeacherThreadSummary> _sortThreads(
     List<TeacherThreadSummary> threads,

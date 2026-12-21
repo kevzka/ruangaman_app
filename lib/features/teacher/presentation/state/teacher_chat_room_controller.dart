@@ -30,6 +30,8 @@ class TeacherChatRoomController extends ChangeNotifier {
   bool _isLoading = true;
   bool _isSending = false;
   String? _errorMessage;
+  String? _readErrorMessage;
+  String? _lastMarkedReadMessageId;
 
   StreamSubscription<List<ReportMessage>>? _subscription;
 
@@ -38,6 +40,7 @@ class TeacherChatRoomController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isSending => _isSending;
   String? get errorMessage => _errorMessage;
+  String? get readErrorMessage => _readErrorMessage;
 
   /// True bila guru lain sudah mengklaim laporan ini lebih dulu.
   ///
@@ -78,6 +81,9 @@ class TeacherChatRoomController extends ChangeNotifier {
         .messages(_report!.id);
     if (messagesResult.isSuccess) {
       _messages = messagesResult.data ?? <ReportMessage>[];
+      if (_messages.isNotEmpty) {
+        await _markReadThrough(_messages.last.id, notify: false);
+      }
     }
 
     _isLoading = false;
@@ -130,6 +136,12 @@ class TeacherChatRoomController extends ChangeNotifier {
     return true;
   }
 
+  /// Menandai pesan yang saat ini dimuat pada ruang chat sebagai sudah dibaca.
+  Future<void> markAsRead() async {
+    if (_messages.isEmpty) return;
+    await _markReadThrough(_messages.last.id);
+  }
+
   /// Mengubah status laporan lewat RPC.
   Future<bool> updateStatus(ReportStatus status) async {
     if (_report == null) return false;
@@ -157,12 +169,33 @@ class TeacherChatRoomController extends ChangeNotifier {
         .listen(
           (List<ReportMessage> data) {
             _messages = data;
+            if (data.isNotEmpty && data.last.id != _lastMarkedReadMessageId) {
+              _markReadThrough(data.last.id);
+            }
             notifyListeners();
           },
           onError: (Object _) {
             // Kegagalan realtime tidak menghapus data terakhir yang tampil.
           },
         );
+  }
+
+  Future<void> _markReadThrough(String messageId, {bool notify = true}) async {
+    final Report? current = _report;
+    if (current == null || messageId == _lastMarkedReadMessageId) return;
+
+    final ReportResult<void> result = await _repository.markTeacherThreadRead(
+      reportId: current.id,
+      lastMessageId: messageId,
+    );
+    if (result.isSuccess) {
+      _lastMarkedReadMessageId = messageId;
+      _readErrorMessage = null;
+    } else {
+      _readErrorMessage =
+          result.errorMessage ?? 'Gagal menyimpan status baca percakapan.';
+    }
+    if (notify) notifyListeners();
   }
 
   @override

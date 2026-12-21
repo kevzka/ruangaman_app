@@ -1,6 +1,7 @@
 import 'package:antibully_app/app/di/report_scope.dart';
 import 'package:antibully_app/features/reports/domain/entities/report.dart';
 import 'package:antibully_app/features/teacher/presentation/pages/teacher_home_page.dart';
+import 'package:antibully_app/features/teacher/presentation/state/teacher_chat_room_controller.dart';
 import 'package:antibully_app/features/teacher/presentation/state/teacher_home_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -117,52 +118,83 @@ void main() {
     expect(find.text('Terima kasih sudah berani bercerita.'), findsOneWidget);
   });
 
-  test('controller menghitung unread dari pesan siswa setelah balasan guru', () async {
-    final FakeReportRepository repository = FakeReportRepository(
-      reports: <Report>[
-        buildTeacherReport(
-          id: 'r1',
-          ticketCode: 'RA-0000-0001',
-          status: ReportStatus.open,
-          isClaimed: true,
-          origin: ReportOrigin.chat,
-        ),
-      ],
-      messageList: <ReportMessage>[
+  test(
+    'unread hilang saat chat dibuka dan kembali untuk pesan yang baru',
+    () async {
+      final List<ReportMessage> messages = <ReportMessage>[
         ReportMessage(
           id: 'm1',
           reportId: 'r1',
-          content: 'Pertanyaan pertama',
+          content: 'Pesan awal',
           senderRole: ReportSenderRole.siswa,
-          createdAt: DateTime.now(),
+          createdAt: DateTime(2026, 12, 20, 10),
         ),
         ReportMessage(
           id: 'm2',
           reportId: 'r1',
           content: 'Balasan guru',
           senderRole: ReportSenderRole.guru,
-          createdAt: DateTime.now(),
+          createdAt: DateTime(2026, 12, 20, 10, 1),
         ),
         ReportMessage(
           id: 'm3',
           reportId: 'r1',
-          content: 'Belum dibalas',
+          content: 'Pesan belum dibuka',
           senderRole: ReportSenderRole.siswa,
-          createdAt: DateTime.now(),
+          createdAt: DateTime(2026, 12, 20, 10, 2),
         ),
-      ],
-    );
+      ];
+      final FakeReportRepository repository = FakeReportRepository(
+        reports: <Report>[
+          buildTeacherReport(
+            id: 'r1',
+            ticketCode: 'RA-0000-0001',
+            status: ReportStatus.open,
+            isClaimed: true,
+            origin: ReportOrigin.chat,
+          ),
+        ],
+        messageList: messages,
+      );
 
-    final TeacherHomeController controller = TeacherHomeController(repository);
-    await controller.start();
+      final TeacherHomeController controller = TeacherHomeController(
+        repository,
+      );
+      await controller.start();
 
-    expect(controller.threads.length, 1);
-    expect(controller.threads.first.unreadCount, 1);
-    expect(controller.unreadThreadCount, 1);
-    expect(controller.newReportCount, 0);
+      expect(controller.threads.length, 1);
+      expect(controller.threads.first.unreadCount, 2);
+      expect(controller.unreadThreadCount, 1);
+      expect(controller.newReportCount, 0);
 
-    controller.dispose();
-  });
+      final TeacherChatRoomController chatController =
+          TeacherChatRoomController(repository);
+      await chatController.start(ticketCode: 'RA-0000-0001');
+      await controller.refresh();
+
+      expect(repository.teacherReadCursors['r1'], 'm3');
+      expect(controller.threads.first.unreadCount, 0);
+      expect(controller.unreadThreadCount, 0);
+      expect(controller.unreadThreads, isEmpty);
+
+      messages.add(
+        ReportMessage(
+          id: 'm4',
+          reportId: 'r1',
+          content: 'Pesan baru setelah dibaca',
+          senderRole: ReportSenderRole.siswa,
+          createdAt: DateTime(2026, 12, 20, 10, 3),
+        ),
+      );
+      await controller.refresh();
+
+      expect(controller.threads.first.unreadCount, 1);
+      expect(controller.unreadThreadCount, 1);
+
+      chatController.dispose();
+      controller.dispose();
+    },
+  );
 
   test('controller membedakan antrean open dari thread yang diklaim', () async {
     final FakeReportRepository repository = FakeReportRepository(

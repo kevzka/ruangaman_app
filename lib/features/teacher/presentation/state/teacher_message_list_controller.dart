@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../features/reports/domain/entities/report.dart';
 import '../../../../features/reports/domain/repositories/report_repository.dart';
-import 'teacher_read_state.dart';
 
 enum TeacherMessageFilter {
   semua('Semua'),
@@ -24,12 +23,9 @@ enum TeacherMessageFilter {
 /// Data berasal dari Supabase:
 /// - Daftar percakapan mencakup semua laporan yang memiliki pesan, tanpa
 ///   membatasi asal laporan, dibaca lewat view bermasking.
-/// - Jumlah pesan belum dibaca = pesan siswa yang dikirim setelah balasan
-///   terakhir guru pada thread tersebut.
+/// - Jumlah pesan belum dibaca = pesan siswa setelah batas baca terakhir
+///   tersimpan untuk guru pada thread tersebut.
 /// - Perubahan data diterima realtime lewat Supabase.
-///
-/// Penanda "sudah dibaca" disimpan lokal di [TeacherReadState] karena ini
-/// state antarmuka, bukan data bisnis.
 class TeacherMessageListController extends ChangeNotifier {
   TeacherMessageListController(this._repository);
 
@@ -93,8 +89,9 @@ class TeacherMessageListController extends ChangeNotifier {
         _threads = _sort(data);
         notifyListeners();
       },
-      onError: (Object _) {
-        // Kegagalan realtime tidak menghapus data terakhir yang tampil.
+      onError: (Object error) {
+        _errorMessage = error.toString();
+        notifyListeners();
       },
     );
   }
@@ -147,26 +144,30 @@ class TeacherMessageListController extends ChangeNotifier {
   ///
   /// Thread yang sudah pernah dibuka guru dianggap sudah dibaca.
   int _unreadOf(TeacherThreadSummary thread) {
-    if (TeacherReadState.isRead(thread.report.id)) return 0;
     return thread.unreadCount;
   }
 
   /// Jumlah pesan belum dibaca untuk sebuah thread (dipakai oleh UI).
   int unreadOf(TeacherThreadSummary thread) => _unreadOf(thread);
 
-  /// Menandai satu percakapan sebagai sudah dibaca.
-  void markAsRead(String reportId) {
-    if (reportId.isEmpty) return;
-    TeacherReadState.markAsRead(reportId);
-    notifyListeners();
-  }
-
-  /// Menandai seluruh percakapan sebagai sudah dibaca.
-  void markAllAsRead() {
+  /// Menandai semua pesan yang sudah dimuat pada setiap thread sebagai dibaca.
+  Future<void> markAllAsRead() async {
     for (final TeacherThreadSummary thread in _threads) {
-      TeacherReadState.markAsRead(thread.report.id);
+      final String? lastMessageId = thread.lastMessageId;
+      if (thread.unreadCount == 0 || lastMessageId == null) continue;
+
+      final ReportResult<void> result = await _repository.markTeacherThreadRead(
+        reportId: thread.report.id,
+        lastMessageId: lastMessageId,
+      );
+      if (!result.isSuccess) {
+        _errorMessage =
+            result.errorMessage ?? 'Gagal menandai pesan sudah dibaca.';
+        notifyListeners();
+        return;
+      }
     }
-    notifyListeners();
+    await _refresh();
   }
 
   @override

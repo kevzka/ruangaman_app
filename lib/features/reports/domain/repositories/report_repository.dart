@@ -53,7 +53,7 @@ abstract class ReportRepository {
   /// Ringkasan percakapan yang sedang ditangani guru.
   ///
   /// Mengembalikan thread yang sudah diklaim guru beserta jumlah pesan
-  /// siswa yang belum dibalas.
+  /// siswa yang belum dibaca guru.
   Future<ReportResult<List<TeacherThreadSummary>>> teacherThreads();
 
   /// Ringkasan Chat Langsung (`origin = 'chat'`), termasuk yang belum
@@ -72,6 +72,12 @@ abstract class ReportRepository {
 
   /// Membaca pesan-pesan pada satu percakapan.
   Future<ReportResult<List<ReportMessage>>> messages(String reportId);
+
+  /// Menyimpan bahwa guru telah membaca pesan sampai [lastMessageId].
+  Future<ReportResult<void>> markTeacherThreadRead({
+    required String reportId,
+    required String lastMessageId,
+  });
 
   /// Mengirim pesan sebagai siswa.
   Future<ReportResult<ReportMessage>> sendMessage({
@@ -125,7 +131,7 @@ abstract class ReportRepository {
   /// Stream realtime untuk ringkasan thread yang ditangani guru.
   ///
   /// Mengembalikan thread yang sudah diklaim guru beserta jumlah pesan
-  /// siswa yang belum dibalas.
+  /// siswa yang belum dibaca guru.
   Stream<List<TeacherThreadSummary>> watchTeacherThreads();
 
   /// Stream realtime untuk seluruh percakapan Chat Langsung (G5).

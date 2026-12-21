@@ -57,7 +57,6 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
 
   /// Membuka ruang chat guru (G6) untuk sebuah percakapan.
   void _openConversation(TeacherThreadSummary thread) {
-    _controller.markAsRead(thread.report.id);
     context.push(
       '${AppRoutes.teacherChatRoom}'
       '?kode=${Uri.encodeComponent(thread.ticketCode)}',
@@ -66,6 +65,7 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
 
   @override
   Widget build(BuildContext context) {
+    final String? error = _controller.errorMessage;
     return Scaffold(
       backgroundColor: AppColors.backgroundMint,
       body: SafeArea(
@@ -73,6 +73,17 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
         child: Column(
           children: <Widget>[
             _buildHeader(),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.side,
+                  vertical: AppSpacing.s8,
+                ),
+                child: Text(
+                  error,
+                  style: AppTextStyles.small.copyWith(color: AppColors.danger),
+                ),
+              ),
             Expanded(child: _buildBody()),
           ],
         ),

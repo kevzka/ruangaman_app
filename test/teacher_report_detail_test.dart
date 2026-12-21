@@ -5,6 +5,7 @@ import 'package:antibully_app/features/reports/domain/repositories/report_reposi
 import 'helpers/fake_report_repository.dart';
 import 'package:antibully_app/features/teacher/presentation/pages/teacher_report_detail_page.dart';
 import 'package:antibully_app/features/teacher/presentation/state/teacher_report_detail_controller.dart';
+import 'package:antibully_app/features/teacher/presentation/widgets/teacher_report_evidence_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,17 +23,22 @@ class _FakeReportRepository implements ReportRepository {
   bool updateFails;
   ReportStatus? lastStatus;
 
-  /// Bukti yang terlihat SEBELUM laporan diklaim (simulasi RLS menyaring).
+  /// Bukti yang terlihat SEBELUM laporan diklaim. Sejak migration
+  /// `teacher_evidence_unclaimed_read`, semua guru dapat melihat bukti
+  /// tiket yang belum diklaim.
   List<ReportEvidence> evidenceBeforeClaim;
 
-  /// Bukti yang terlihat SETELAH laporan diklaim guru (viewer sendiri).
+  /// Bukti yang terlihat SETELAH laporan diklaim oleh guru yang sedang
+  /// login (viewer sendiri).
   List<ReportEvidence> evidenceAfterClaim;
 
   /// Bila true, query `evidences` selalu gagal (bukan sekadar kosong).
   bool failEvidences;
 
   @override
-  Future<ReportResult<Report>> teacherReportByTicketCode(String ticketCode) async {
+  Future<ReportResult<Report>> teacherReportByTicketCode(
+    String ticketCode,
+  ) async {
     final Report? value = report;
     if (value == null) {
       return const ReportResult<Report>.failure('Laporan tidak ditemukan.');
@@ -47,12 +53,33 @@ class _FakeReportRepository implements ReportRepository {
         'Gagal memuat daftar bukti.',
       );
     }
-    final bool claimed = report?.isClaimed ?? false;
-    final List<ReportEvidence> visible = claimed
-        ? evidenceAfterClaim
-        : evidenceBeforeClaim;
+    // Simulasi RLS migration `teacher_evidence_unclaimed_read`:
+    // - Belum diklaim -> semua guru melihat bukti ([evidenceBeforeClaim]).
+    // - Diklaim oleh guru yang sedang login (assigned id terisi) ->
+    //   [evidenceAfterClaim].
+    // - Diklaim guru lain (assigned id ter-mask null) -> tidak ada yang
+    //   terlihat.
+    final Report current = report!;
+    final List<ReportEvidence> visible;
+    if (!current.isClaimed) {
+      visible = evidenceBeforeClaim;
+    } else if (current.assignedTeacherId != null) {
+      visible = evidenceAfterClaim;
+    } else {
+      visible = const <ReportEvidence>[];
+    }
     return ReportResult<List<ReportEvidence>>.success(
       List<ReportEvidence>.of(visible),
+    );
+  }
+
+  @override
+  Future<ReportResult<String>> evidenceDownloadUrl(
+    String storagePath, {
+    int expiresInSeconds = 3600,
+  }) async {
+    return ReportResult<String>.success(
+      'https://example.test/signed/${Uri.encodeComponent(storagePath)}',
     );
   }
 
@@ -84,8 +111,7 @@ class _FakeReportRepository implements ReportRepository {
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -102,7 +128,8 @@ void main() {
     ReportStatus status = ReportStatus.open,
     bool isClaimed = false,
     String? assignedTeacherId,
-    String description = 'Kronologi kejadian.\n---\n'
+    String description =
+        'Kronologi kejadian.\n---\n'
         'Lokasi: Kelas 9B\n'
         'Waktu: 12 Nov 2025, 09:15\n'
         'Bukti: Dilampirkan',
@@ -140,7 +167,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
   }
 
   group('TeacherReportDetailController (G4)', () {
@@ -234,50 +262,80 @@ void main() {
       expect(controller.evidences, hasLength(1));
       expect(controller.evidences.first.fileName, 'layar.png');
 
-      final ReportResult<String> url =
-          await controller.downloadUrl(controller.evidences.first);
+      final ReportResult<String> url = await controller.downloadUrl(
+        controller.evidences.first,
+      );
       expect(url.isSuccess, isTrue);
       expect(url.data, contains('r-1/1737412800000.png'));
     });
 
-    test('query bukti gagal menjadi evidenceError, bukan daftar kosong', () async {
-      final _FakeReportRepository repository = _FakeReportRepository(
-        report: buildReport(),
-        failEvidences: true,
-      );
-      final TeacherReportDetailController controller =
-          TeacherReportDetailController(repository);
+    test(
+      'query bukti gagal menjadi evidenceError, bukan daftar kosong',
+      () async {
+        final _FakeReportRepository repository = _FakeReportRepository(
+          report: buildReport(),
+          failEvidences: true,
+        );
+        final TeacherReportDetailController controller =
+            TeacherReportDetailController(repository);
 
-      final bool ok = await controller.start(ticketCode: 'RA-7K4Q-92XM');
+        final bool ok = await controller.start(ticketCode: 'RA-7K4Q-92XM');
 
-      expect(ok, isTrue);
-      expect(controller.evidenceError, isNotNull);
-      expect(controller.evidences, isEmpty);
+        expect(ok, isTrue);
+        expect(controller.evidenceError, isNotNull);
+        expect(controller.evidences, isEmpty);
 
-      // Kondisi membaik, guru mencoba ulang.
-      repository.failEvidences = false;
-      repository.evidenceBeforeClaim = <ReportEvidence>[evidenceR1];
-      await controller.retryEvidence();
+        // Kondisi membaik, guru mencoba ulang.
+        repository.failEvidences = false;
+        repository.evidenceBeforeClaim = <ReportEvidence>[evidenceR1];
+        await controller.retryEvidence();
 
-      expect(controller.evidenceError, isNull);
-      expect(controller.evidences, hasLength(1));
-      expect(controller.evidences.first.fileName, 'layar.png');
-    });
+        expect(controller.evidenceError, isNull);
+        expect(controller.evidences, hasLength(1));
+        expect(controller.evidences.first.fileName, 'layar.png');
+      },
+    );
 
-    test('query bukti sukses tapi kosong (RLS menyaring) bukan error', () async {
-      final _FakeReportRepository repository = _FakeReportRepository(
-        report: buildReport(),
-      );
-      final TeacherReportDetailController controller =
-          TeacherReportDetailController(repository);
+    test(
+      'memuat bukti untuk guru SEBELUM laporan diklaim (migration unclaimed '
+      'read)',
+      () async {
+        final _FakeReportRepository repository = _FakeReportRepository(
+          report: buildReport(),
+          evidenceBeforeClaim: <ReportEvidence>[evidenceR1],
+        );
+        final TeacherReportDetailController controller =
+            TeacherReportDetailController(repository);
 
-      await controller.start(ticketCode: 'RA-7K4Q-92XM');
+        final bool ok = await controller.start(ticketCode: 'RA-7K4Q-92XM');
 
-      // Laporan belum diklaim: RLS menyaring baris bukti → sukses, kosong.
-      expect(controller.evidenceError, isNull);
-      expect(controller.evidences, isEmpty);
-      expect(controller.isAssignedToMe, isFalse);
-    });
+        expect(ok, isTrue);
+        expect(controller.report?.isClaimed, isFalse);
+        expect(controller.evidenceError, isNull);
+        expect(controller.evidences, hasLength(1));
+        expect(controller.evidences.first.fileName, 'layar.png');
+      },
+    );
+
+    test(
+      'query bukti sukses tapi kosong (tidak ada berkas tercatat) bukan '
+      'error',
+      () async {
+        final _FakeReportRepository repository = _FakeReportRepository(
+          report: buildReport(),
+        );
+        final TeacherReportDetailController controller =
+            TeacherReportDetailController(repository);
+
+        await controller.start(ticketCode: 'RA-7K4Q-92XM');
+
+        // Laporan belum diklaim dan memang tidak ada berkas tercatat:
+        // sukses dengan daftar kosong, bukan error.
+        expect(controller.evidenceError, isNull);
+        expect(controller.evidences, isEmpty);
+        expect(controller.isAssignedToMe, isFalse);
+      },
+    );
 
     test('klaim lewat saveStatus memuat ulang daftar bukti', () async {
       final _FakeReportRepository repository = _FakeReportRepository(
@@ -295,7 +353,7 @@ void main() {
 
       expect(ok, isTrue);
       expect(controller.isAssignedToMe, isTrue);
-      // Klaim otomatis membuka akses baca bukti → daftar ter-reload.
+      // Keadaan klaim berubah -> daftar bukti ter-reload tanpa buka ulang.
       expect(controller.evidenceError, isNull);
       expect(controller.evidences, hasLength(1));
       expect(controller.evidences.first.fileName, 'layar.png');
@@ -330,48 +388,88 @@ void main() {
     expect(find.text('Gagal memperbarui status.'), findsOneWidget);
   });
 
-  testWidgets('kartu bukti: tersembunyi sebelum klaim, muncul setelah klaim', (
+  testWidgets('kartu bukti: berkas tampil untuk guru SEBELUM klaim', (
     WidgetTester tester,
   ) async {
     final _FakeReportRepository repository = _FakeReportRepository(
       report: buildReport(),
+      evidenceBeforeClaim: <ReportEvidence>[evidenceR1],
       evidenceAfterClaim: <ReportEvidence>[evidenceR1],
     );
 
     await pumpDetailPage(tester, repository);
 
-    // Belum diklaim: pesan privasi, BUKAN "laporan lama".
-    expect(find.textContaining('tersembunyi sampai'), findsOneWidget);
-    expect(find.textContaining('laporan lama'), findsNothing);
+    // Belum diklaim: berkas langsung tampil, TANPA pesan "tersembunyi".
+    expect(_reportClaimed(repository), isFalse);
+    expect(find.text('Bukti (1 berkas)'), findsOneWidget);
+    expect(find.byType(TeacherReportEvidenceImage), findsOneWidget);
+    expect(find.textContaining('tersembunyi'), findsNothing);
 
-    // Klaim lewat perubahan status (auto-claim, sama seperti alur nyata).
+    // Klaim lewat perubahan status (auto-claim, sama seperti alur nyata):
+    // berkas tetap tampil setelah klaim.
     await tester.tap(find.text('Ubah Status'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Diproses'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
 
-    // Setelah klaim: berkas langsung tampil tanpa buka ulang halaman.
     expect(find.text('Bukti (1 berkas)'), findsOneWidget);
-    expect(find.text('layar.png'), findsOneWidget);
+    expect(find.byType(TeacherReportEvidenceImage), findsOneWidget);
+    expect(find.textContaining('tersembunyi'), findsNothing);
+  });
+
+  testWidgets(
+    'kartu bukti: belum diklaim tapi kosong -> bukan pesan tersembunyi',
+    (WidgetTester tester) async {
+      final _FakeReportRepository repository = _FakeReportRepository(
+        report: buildReport(),
+      );
+
+      await pumpDetailPage(tester, repository);
+
+      // Guru sudah dapat membaca semua bukti tiket belum diklaim, jadi
+      // daftar kosong berarti berkasnya memang tidak tercatat.
+      expect(find.textContaining('tersembunyi'), findsNothing);
+      expect(find.textContaining('tidak ditemukan'), findsOneWidget);
+      expect(
+        find.textContaining('hanya dapat dilihat guru yang menangani'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('kartu bukti: diklaim guru lain -> berkas tidak terlihat', (
+    WidgetTester tester,
+  ) async {
+    // Guru lain yang membaca tiket yang sudah diklaim melihat
+    // assigned_teacher_id sebagai null (masking) -> RLS menyembunyikan
+    // bukti.
+    final _FakeReportRepository repository = _FakeReportRepository(
+      report: buildReport(isClaimed: true),
+    );
+
+    await pumpDetailPage(tester, repository);
+
+    expect(
+      find.textContaining('hanya dapat dilihat guru yang menangani'),
+      findsOneWidget,
+    );
     expect(find.textContaining('laporan lama'), findsNothing);
+    expect(find.textContaining('tersembunyi sampai'), findsNothing);
   });
 
   testWidgets('kartu bukti: diklaim olehku tapi tetap kosong = laporan lama', (
     WidgetTester tester,
   ) async {
     final _FakeReportRepository repository = _FakeReportRepository(
-      report: buildReport(
-        isClaimed: true,
-        assignedTeacherId: 'teacher-uuid',
-      ),
+      report: buildReport(isClaimed: true, assignedTeacherId: 'teacher-uuid'),
     );
 
     await pumpDetailPage(tester, repository);
 
     expect(find.textContaining('laporan lama'), findsOneWidget);
-    expect(find.textContaining('tersembunyi sampai'), findsNothing);
+    expect(find.textContaining('tersembunyi'), findsNothing);
   });
 
   testWidgets('kartu bukti: gagal memuat → pesan error + tombol Coba lagi', (
@@ -393,7 +491,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bukti (1 berkas)'), findsOneWidget);
-    expect(find.text('layar.png'), findsOneWidget);
+    expect(find.byType(TeacherReportEvidenceImage), findsOneWidget);
     expect(find.textContaining('Gagal memuat daftar bukti'), findsNothing);
   });
+}
+
+/// Helper kecil untuk asersi state claim pada repository tiruan.
+bool _reportClaimed(_FakeReportRepository repository) {
+  return repository.report?.isClaimed ?? false;
 }

@@ -38,6 +38,7 @@ class SupabaseReportRepository implements ReportRepository {
   static const String _reportsView = 'reports_masked';
   static const String _messagesView = 'report_messages_masked';
   static const String _evidenceTable = 'report_evidence';
+  static const String _teacherThreadReadsTable = 'teacher_thread_reads';
 
   /// Kolom `report_evidence` yang ber-grant ke klien (tanpa `uploaded_by`).
   static const String _evidenceColumns =
@@ -196,24 +197,7 @@ class SupabaseReportRepository implements ReportRepository {
           .where((Report report) => report.isHandled)
           .toList(growable: false);
 
-      final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
-      for (final Report report in reports) {
-        final ReportResult<List<ReportMessage>> messagesResult = await messages(
-          report.id,
-        );
-        if (!messagesResult.isSuccess) continue;
-        final List<ReportMessage> threadMessages =
-            messagesResult.data ?? <ReportMessage>[];
-        summaries.add(_summarize(report, threadMessages));
-      }
-
-      summaries.sort((TeacherThreadSummary a, TeacherThreadSummary b) {
-        final DateTime aTime = a.lastMessageAt ?? a.report.createdAt;
-        final DateTime bTime = b.lastMessageAt ?? b.report.createdAt;
-        return bTime.compareTo(aTime);
-      });
-
-      return ReportResult<List<TeacherThreadSummary>>.success(summaries);
+      return _summarizeReports(reports);
     } on PostgrestException catch (error) {
       return ReportResult<List<TeacherThreadSummary>>.failure(
         _readableError(error.message),
@@ -279,6 +263,14 @@ class SupabaseReportRepository implements ReportRepository {
     List<Report> reports, {
     bool onlyWithMessages = false,
   }) async {
+    final ReportResult<Map<String, _TeacherReadCursor>> readCursorsResult =
+        await _teacherReadCursors();
+    if (!readCursorsResult.isSuccess) {
+      return ReportResult<List<TeacherThreadSummary>>.failure(
+        readCursorsResult.errorMessage ?? 'Gagal memuat status baca.',
+      );
+    }
+
     final List<TeacherThreadSummary> summaries = <TeacherThreadSummary>[];
     for (final Report report in reports) {
       final ReportResult<List<ReportMessage>> messagesResult = await messages(
@@ -293,7 +285,13 @@ class SupabaseReportRepository implements ReportRepository {
       final List<ReportMessage> threadMessages =
           messagesResult.data ?? <ReportMessage>[];
       if (onlyWithMessages && threadMessages.isEmpty) continue;
-      summaries.add(_summarize(report, threadMessages));
+      summaries.add(
+        _summarize(
+          report,
+          threadMessages,
+          readCursor: readCursorsResult.data?[report.id],
+        ),
+      );
     }
 
     summaries.sort((TeacherThreadSummary a, TeacherThreadSummary b) {
@@ -305,23 +303,75 @@ class SupabaseReportRepository implements ReportRepository {
     return ReportResult<List<TeacherThreadSummary>>.success(summaries);
   }
 
-  /// Menghitung jumlah pesan siswa yang belum dibalas guru.
-  ///
-  /// "Belum dibalas" = pesan siswa yang dikirim setelah pesan terakhir guru
-  /// pada thread tersebut. Bila belum ada balasan guru, seluruh pesan siswa
-  /// dihitung belum terbaca.
+  Future<ReportResult<Map<String, _TeacherReadCursor>>>
+  _teacherReadCursors() async {
+    try {
+      final List<Map<String, dynamic>> rows = await client
+          .from(_teacherThreadReadsTable)
+          .select('report_id, last_read_message_id, last_read_at');
+      return ReportResult<Map<String, _TeacherReadCursor>>.success(
+        <String, _TeacherReadCursor>{
+          for (final Map<String, dynamic> row in rows)
+            '${row['report_id']}': _TeacherReadCursor(
+              messageId: '${row['last_read_message_id']}',
+              readAt: DateTime.parse('${row['last_read_at']}'),
+            ),
+        },
+      );
+    } on PostgrestException catch (error) {
+      return ReportResult<Map<String, _TeacherReadCursor>>.failure(
+        _readableError(error.message),
+      );
+    } catch (_) {
+      return const ReportResult<Map<String, _TeacherReadCursor>>.failure(
+        'Gagal memuat status baca percakapan.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<void>> markTeacherThreadRead({
+    required String reportId,
+    required String lastMessageId,
+  }) async {
+    try {
+      await client.rpc(
+        'teacher_mark_thread_read',
+        params: <String, dynamic>{
+          'p_report_id': reportId,
+          'p_message_id': lastMessageId,
+        },
+      );
+      return const ReportResult<void>.success(null);
+    } on PostgrestException catch (error) {
+      return ReportResult<void>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<void>.failure(
+        'Gagal menyimpan status baca percakapan.',
+      );
+    }
+  }
+
+  /// Menghitung jumlah pesan siswa yang belum dibaca guru.
   TeacherThreadSummary _summarize(
     Report report,
-    List<ReportMessage> threadMessages,
-  ) {
-    int lastTeacherIndex = -1;
-    for (int i = 0; i < threadMessages.length; i++) {
-      if (threadMessages[i].isFromTeacher) lastTeacherIndex = i;
-    }
-
+    List<ReportMessage> threadMessages, {
+    _TeacherReadCursor? readCursor,
+  }) {
     int unread = 0;
-    for (int i = lastTeacherIndex + 1; i < threadMessages.length; i++) {
-      if (!threadMessages[i].isFromTeacher) unread++;
+    final int cursorIndex = readCursor == null
+        ? -1
+        : threadMessages.indexWhere(
+            (ReportMessage message) => message.id == readCursor.messageId,
+          );
+    for (int i = 0; i < threadMessages.length; i++) {
+      final ReportMessage message = threadMessages[i];
+      final bool isAfterReadCursor = readCursor == null
+          ? true
+          : cursorIndex >= 0
+          ? i > cursorIndex
+          : message.createdAt.isAfter(readCursor.readAt);
+      if (isAfterReadCursor && !message.isFromTeacher) unread++;
     }
 
     final ReportMessage? last = threadMessages.isEmpty
@@ -333,6 +383,7 @@ class SupabaseReportRepository implements ReportRepository {
       unreadCount: unread,
       lastMessageAt: last?.createdAt ?? report.lastMessageAt,
       lastMessagePreview: last?.content ?? report.lastMessagePreview,
+      lastMessageId: last?.id,
     );
   }
 
@@ -364,7 +415,8 @@ class SupabaseReportRepository implements ReportRepository {
           .from(_messagesView)
           .select(_messageColumns)
           .eq('report_id', reportId)
-          .order('created_at', ascending: true);
+          .order('created_at', ascending: true)
+          .order('id', ascending: true);
       return ReportResult<List<ReportMessage>>.success(
         rows.map(ReportMessage.fromRow).toList(growable: false),
       );
@@ -593,8 +645,8 @@ class SupabaseReportRepository implements ReportRepository {
 
   @override
   Stream<List<TeacherThreadSummary>> watchTeacherThreads() {
-    return _watchTable<TeacherThreadSummary>(
-      table: 'reports',
+    return _watchTables<TeacherThreadSummary>(
+      tables: <String>['reports', 'report_messages', _teacherThreadReadsTable],
       channelName: 'teacher-threads-live',
       read: teacherThreads,
     );
@@ -611,8 +663,8 @@ class SupabaseReportRepository implements ReportRepository {
 
   @override
   Stream<List<TeacherThreadSummary>> watchTeacherChatThreads() {
-    return _watchTable<TeacherThreadSummary>(
-      table: 'reports',
+    return _watchTables<TeacherThreadSummary>(
+      tables: <String>['reports', 'report_messages', _teacherThreadReadsTable],
       channelName: 'teacher-chat-threads-live',
       read: teacherChatThreads,
     );
@@ -620,8 +672,8 @@ class SupabaseReportRepository implements ReportRepository {
 
   @override
   Stream<List<TeacherThreadSummary>> watchTeacherMessageThreads() {
-    return _watchTable<TeacherThreadSummary>(
-      table: 'reports',
+    return _watchTables<TeacherThreadSummary>(
+      tables: <String>['reports', 'report_messages', _teacherThreadReadsTable],
       channelName: 'teacher-message-threads-live',
       read: teacherMessageThreads,
     );
@@ -688,6 +740,56 @@ class SupabaseReportRepository implements ReportRepository {
     return controller.stream;
   }
 
+  Stream<List<T>> _watchTables<T>({
+    required List<String> tables,
+    required String channelName,
+    required Future<ReportResult<List<T>>> Function() read,
+  }) {
+    late final StreamController<List<T>> controller;
+    final List<RealtimeChannel> channels = <RealtimeChannel>[];
+
+    Future<void> emit() async {
+      final ReportResult<List<T>> result = await read();
+      if (controller.isClosed) return;
+      if (result.isSuccess) {
+        controller.add(result.data ?? <T>[]);
+      } else {
+        controller.addError(
+          result.errorMessage ?? 'Gagal memuat data percakapan.',
+        );
+      }
+    }
+
+    controller = StreamController<List<T>>.broadcast(
+      onListen: () async {
+        await emit();
+        for (final String table in tables) {
+          final RealtimeChannel channel = client.channel('$channelName-$table');
+          channels.add(channel);
+          channel.onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: table,
+            callback: (PostgresChangePayload _) => emit(),
+          );
+          channel.subscribe((RealtimeSubscribeStatus status, Object? _) {
+            if (status == RealtimeSubscribeStatus.subscribed) {
+              emit();
+            }
+          });
+        }
+      },
+      onCancel: () async {
+        for (final RealtimeChannel channel in channels) {
+          await channel.unsubscribe();
+        }
+        channels.clear();
+      },
+    );
+
+    return controller.stream;
+  }
+
   String _readableError(String message) {
     final String lower = message.toLowerCase();
     if (lower.contains('another teacher already claimed')) {
@@ -724,4 +826,11 @@ class SupabaseReportRepository implements ReportRepository {
   static const String _messageColumns =
       'id, report_id, content, is_teacher_anonymous, created_at, sender_id, '
       'sender_name, sender_role';
+}
+
+class _TeacherReadCursor {
+  const _TeacherReadCursor({required this.messageId, required this.readAt});
+
+  final String messageId;
+  final DateTime readAt;
 }
