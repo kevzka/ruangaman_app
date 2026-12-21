@@ -17,7 +17,7 @@ import '../widgets/student_chat_row.dart';
 ///
 /// Isi halaman:
 /// - Header "Chat" dengan jumlah percakapan.
-/// - Daftar percakapan (satu laporan = satu percakapan dengan guru),
+/// - Daftar semua percakapan (satu laporan = satu percakapan dengan guru),
 ///   menampilkan kode tiket, cuplikan pesan terakhir, waktu, dan penanda
 ///   belum dibaca.
 /// - CTA "Mulai Chat Baru" yang langsung membuka ruang chat baru (S6).
@@ -57,9 +57,8 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
     super.dispose();
   }
 
-  /// Membuka ruang chat untuk sebuah laporan dan menandai sudah dibaca.
+  /// Membuka ruang chat untuk sebuah laporan.
   void _openConversation(Report report) {
-    _controller.markAsRead(report.id);
     context.push(
       '${AppRoutes.studentChatRoom}'
       '?kode=${Uri.encodeComponent(report.ticketCode)}'
@@ -148,6 +147,10 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
           const SizedBox(height: AppSpacing.s16),
           _buildFilterRow(),
           const SizedBox(height: AppSpacing.s16),
+          if (_controller.unreadErrorMessage != null) ...<Widget>[
+            _buildUnreadErrorNotice(),
+            const SizedBox(height: AppSpacing.s16),
+          ],
           if (_controller.allReports.isEmpty)
             _buildEmptyState()
           else if (reports.isEmpty) ...<Widget>[
@@ -271,6 +274,22 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
     );
   }
 
+  Widget _buildUnreadErrorNotice() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDF3E3),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Text(
+        'Status pesan belum dibaca belum dapat diperbarui. Tarik layar ke '
+        'bawah untuk mencoba lagi.',
+        style: AppTextStyles.small.copyWith(color: AppColors.text),
+      ),
+    );
+  }
+
   Widget _buildErrorState() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.s24),
@@ -344,8 +363,8 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
         date.day == yesterday.day;
     if (isYesterday) return 'Kemarin';
     final String dd = date.day.toString().padLeft(2, '0');
-    final String mm = date.minute.toString().padLeft(2, '0');
-    return '$dd/$date.month $mm';
+    final String month = date.month.toString().padLeft(2, '0');
+    return '$dd/$month';
   }
 }
 

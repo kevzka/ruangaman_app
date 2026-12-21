@@ -367,7 +367,7 @@ void main() {
     },
   );
 
-  testWidgets('S5 menampilkan pesan error saat kode tiket tidak valid', (
+  testWidgets('S5 membedakan gangguan server saat memeriksa kode tiket', (
     WidgetTester tester,
   ) async {
     final FakeReportRepository reportRepository = FakeReportRepository(
@@ -391,7 +391,7 @@ void main() {
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Kode tiket tidak ditemukan'), findsOneWidget);
+    expect(find.text('Gagal memeriksa kode tiket'), findsOneWidget);
   });
 
   testWidgets('ruang chat S6 memuat pesan dari database', (

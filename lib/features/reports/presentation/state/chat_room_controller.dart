@@ -46,6 +46,9 @@ class ChatRoomController extends ChangeNotifier {
 
   /// True bila ruang chat ini adalah chat baru (laporan belum dibuat).
   bool _isNewChat = false;
+  String? _lastReadMessageId;
+  String? _readReceiptErrorMessage;
+  bool _isDisposed = false;
 
   /// Semua laporan siswa selalu dibuat anonim.
   static const bool isAnonymous = true;
@@ -93,6 +96,7 @@ class ChatRoomController extends ChangeNotifier {
       );
 
   String? get errorMessage => _errorMessage;
+  String? get readReceiptErrorMessage => _readReceiptErrorMessage;
   bool get isNewChat => _isNewChat && _report == null;
 
   /// Kode tiket yang dibuat server setelah laporan pertama dibuat.
@@ -139,6 +143,7 @@ class ChatRoomController extends ChangeNotifier {
         .messages(_report!.id);
     if (messagesResult.isSuccess) {
       _messages = messagesResult.data ?? <ReportMessage>[];
+      unawaited(_markMessagesRead(_report!.id, _messages));
     }
 
     _isLoading = false;
@@ -228,6 +233,7 @@ class ChatRoomController extends ChangeNotifier {
     if (!_messages.any((ReportMessage item) => item.id == message.id)) {
       _messages = <ReportMessage>[..._messages, message];
     }
+    unawaited(_markMessagesRead(_report!.id, _messages));
     _isSending = false;
     _errorMessage = null;
     notifyListeners();
@@ -294,11 +300,39 @@ class ChatRoomController extends ChangeNotifier {
 
     _pendingMessages = stillPending;
     _messages = incoming;
+    if (_report != null) {
+      unawaited(_markMessagesRead(_report!.id, incoming));
+    }
     notifyListeners();
+  }
+
+  Future<void> _markMessagesRead(
+    String reportId,
+    List<ReportMessage> messages,
+  ) async {
+    if (messages.isEmpty) return;
+    final ReportMessage latest = messages.last;
+    if (latest.id == _lastReadMessageId) return;
+
+    final ReportResult<void> result = await _repository.markStudentThreadRead(
+      reportId: reportId,
+      lastMessageId: latest.id,
+    );
+    if (_isDisposed) return;
+    if (!result.isSuccess) {
+      _readReceiptErrorMessage =
+          result.errorMessage ?? 'Gagal menyimpan status baca percakapan.';
+      notifyListeners();
+      return;
+    }
+
+    _lastReadMessageId = latest.id;
+    _readReceiptErrorMessage = null;
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
     _subscription?.cancel();
     super.dispose();
   }

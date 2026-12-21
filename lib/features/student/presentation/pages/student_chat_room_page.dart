@@ -51,6 +51,7 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
   final TextEditingController _composerController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   late final ChatRoomController _controller;
+  String? _shownReadReceiptError;
 
   @override
   void initState() {
@@ -70,6 +71,16 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
     if (!mounted) return;
     setState(() {});
     _scrollToBottom();
+    final String? error = _controller.readReceiptErrorMessage;
+    if (error != null && error != _shownReadReceiptError) {
+      _shownReadReceiptError = error;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Status baca gagal disimpan: $error')),
+        );
+      });
+    }
   }
 
   /// Menggulir ke pesan terbaru saat daftar berubah.

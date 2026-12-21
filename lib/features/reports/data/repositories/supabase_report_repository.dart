@@ -39,6 +39,7 @@ class SupabaseReportRepository implements ReportRepository {
   static const String _messagesView = 'report_messages_masked';
   static const String _evidenceTable = 'report_evidence';
   static const String _teacherThreadReadsTable = 'teacher_thread_reads';
+  static const String _studentThreadReadsTable = 'student_thread_reads';
 
   /// Kolom `report_evidence` yang ber-grant ke klien (tanpa `uploaded_by`).
   static const String _evidenceColumns =
@@ -89,11 +90,18 @@ class SupabaseReportRepository implements ReportRepository {
       if (data == null) {
         return const ReportResult<Report>.failure(
           'Kode tiket tidak ditemukan.',
+          errorCode: ReportErrorCode.notFound,
         );
       }
       return ReportResult<Report>.success(Report.fromRow(data));
     } on PostgrestException catch (error) {
-      return ReportResult<Report>.failure(_readableError(error.message));
+      final bool notFound = error.message.toLowerCase().contains(
+        'kode tiket tidak ditemukan',
+      );
+      return ReportResult<Report>.failure(
+        _readableError(error.message),
+        errorCode: notFound ? ReportErrorCode.notFound : null,
+      );
     } catch (_) {
       return const ReportResult<Report>.failure(
         'Gagal terhubung ke server. Periksa koneksi internetmu.',
@@ -432,6 +440,49 @@ class SupabaseReportRepository implements ReportRepository {
   }
 
   @override
+  Future<ReportResult<List<String>>> studentUnreadReportIds() async {
+    try {
+      final dynamic rows = await client.rpc('student_unread_report_ids');
+      return ReportResult<List<String>>.success(
+        (rows as List<dynamic>)
+            .map(
+              (dynamic row) => '${(row as Map<String, dynamic>)['report_id']}',
+            )
+            .toList(growable: false),
+      );
+    } on PostgrestException catch (error) {
+      return ReportResult<List<String>>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<List<String>>.failure(
+        'Gagal memuat status baca percakapan.',
+      );
+    }
+  }
+
+  @override
+  Future<ReportResult<void>> markStudentThreadRead({
+    required String reportId,
+    required String lastMessageId,
+  }) async {
+    try {
+      await client.rpc(
+        'student_mark_thread_read',
+        params: <String, dynamic>{
+          'p_report_id': reportId,
+          'p_message_id': lastMessageId,
+        },
+      );
+      return const ReportResult<void>.success(null);
+    } on PostgrestException catch (error) {
+      return ReportResult<void>.failure(_readableError(error.message));
+    } catch (_) {
+      return const ReportResult<void>.failure(
+        'Gagal menyimpan status baca percakapan.',
+      );
+    }
+  }
+
+  @override
   Future<ReportResult<ReportMessage>> sendMessage({
     required String reportId,
     required String content,
@@ -571,7 +622,9 @@ class SupabaseReportRepository implements ReportRepository {
         ReportEvidence.fromRow(rows.first),
       );
     } on PostgrestException catch (error) {
-      return ReportResult<ReportEvidence>.failure(_readableError(error.message));
+      return ReportResult<ReportEvidence>.failure(
+        _readableError(error.message),
+      );
     } catch (_) {
       return const ReportResult<ReportEvidence>.failure(
         'Bukti terkirim, tetapi gagal dicatat — guru mungkin tidak '
@@ -640,6 +693,15 @@ class SupabaseReportRepository implements ReportRepository {
       table: 'reports',
       channelName: 'student-reports-live',
       read: myReports,
+    );
+  }
+
+  @override
+  Stream<List<String>> watchStudentUnreadReportIds() {
+    return _watchTables<String>(
+      tables: <String>['reports', 'report_messages', _studentThreadReadsTable],
+      channelName: 'student-unread-threads-live',
+      read: studentUnreadReportIds,
     );
   }
 

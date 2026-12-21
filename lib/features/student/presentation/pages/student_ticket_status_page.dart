@@ -155,6 +155,7 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
         const SizedBox(height: AppSpacing.s24),
         if (_controller.isFound) ..._buildFoundState(),
         if (_controller.isNotFound) ..._buildNotFoundState(),
+        if (_controller.state == TicketStatusState.error) ..._buildErrorState(),
       ],
     );
   }
@@ -262,6 +263,41 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
           child: const Text('Mulai chat baru'),
         ),
       ),
+    ];
+  }
+
+  List<Widget> _buildErrorState() {
+    return <Widget>[
+      const Icon(
+        Icons.cloud_off_rounded,
+        color: AppColors.textSecondary,
+        size: 40,
+      ),
+      const SizedBox(height: AppSpacing.s16),
+      Text(
+        _controller.searchedCode == null
+            ? 'Kode tiket belum diisi'
+            : 'Gagal memeriksa kode tiket',
+        textAlign: TextAlign.center,
+        style: AppTextStyles.h2,
+      ),
+      const SizedBox(height: AppSpacing.s8),
+      Text(
+        _controller.errorMessage ??
+            'Periksa koneksi internetmu lalu coba lagi.',
+        textAlign: TextAlign.center,
+        style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+      ),
+      if (_controller.searchedCode != null) ...<Widget>[
+        const SizedBox(height: AppSpacing.s24),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: _controller.isLoading ? null : _checkTicket,
+            child: const Text('Coba lagi'),
+          ),
+        ),
+      ],
     ];
   }
 

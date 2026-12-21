@@ -12,6 +12,7 @@ class FakeReportRepository implements ReportRepository {
     this.sendDelay = Duration.zero,
     this.failOnSend = false,
     this.myReportsUpdates = const Stream<List<Report>>.empty(),
+    this.studentUnreadReportUpdates = const Stream<List<String>>.empty(),
     this.evidenceList = const <ReportEvidence>[],
     this.failOnSaveEvidence = false,
   });
@@ -19,7 +20,9 @@ class FakeReportRepository implements ReportRepository {
   final List<Report> reports;
   final List<ReportMessage> messageList;
   final Stream<List<Report>> myReportsUpdates;
+  final Stream<List<String>> studentUnreadReportUpdates;
   final Map<String, String> teacherReadCursors = <String, String>{};
+  final Map<String, String> studentReadCursors = <String, String>{};
 
   /// Daftar bukti yang dikembalikan `evidences`.
   List<ReportEvidence> evidenceList;
@@ -71,14 +74,17 @@ class FakeReportRepository implements ReportRepository {
   Future<ReportResult<Report>> findByTicketCode(String ticketCode) async {
     lastTicketCode = ticketCode;
     if (failOnFind) {
-      return const ReportResult<Report>.failure('Kode tiket tidak ditemukan.');
+      return const ReportResult<Report>.failure('Gagal terhubung ke server.');
     }
     for (final Report report in reports) {
       if (report.ticketCode == ticketCode) {
         return ReportResult<Report>.success(report);
       }
     }
-    return const ReportResult<Report>.failure('Kode tiket tidak ditemukan.');
+    return const ReportResult<Report>.failure(
+      'Kode tiket tidak ditemukan.',
+      errorCode: ReportErrorCode.notFound,
+    );
   }
 
   @override
@@ -160,6 +166,36 @@ class FakeReportRepository implements ReportRepository {
   @override
   Future<ReportResult<List<ReportMessage>>> messages(String reportId) async {
     return ReportResult<List<ReportMessage>>.success(_messagesFor(reportId));
+  }
+
+  @override
+  Future<ReportResult<List<String>>> studentUnreadReportIds() async {
+    final List<String> unreadReportIds = <String>[];
+    for (final Report report in reports) {
+      final List<ReportMessage> messages = _messagesFor(report.id);
+      final String? lastReadId = studentReadCursors[report.id];
+      final int lastReadIndex = lastReadId == null
+          ? -1
+          : messages.indexWhere(
+              (ReportMessage message) => message.id == lastReadId,
+            );
+      if (messages.asMap().entries.any(
+        (MapEntry<int, ReportMessage> entry) =>
+            entry.key > lastReadIndex && entry.value.isFromTeacher,
+      )) {
+        unreadReportIds.add(report.id);
+      }
+    }
+    return ReportResult<List<String>>.success(unreadReportIds);
+  }
+
+  @override
+  Future<ReportResult<void>> markStudentThreadRead({
+    required String reportId,
+    required String lastMessageId,
+  }) async {
+    studentReadCursors[reportId] = lastMessageId;
+    return const ReportResult<void>.success(null);
   }
 
   @override
@@ -260,6 +296,10 @@ class FakeReportRepository implements ReportRepository {
   Stream<List<Report>> watchMyReports() => myReportsUpdates;
 
   @override
+  Stream<List<String>> watchStudentUnreadReportIds() =>
+      studentUnreadReportUpdates;
+
+  @override
   Stream<List<TeacherThreadSummary>> watchTeacherThreads() =>
       const Stream<List<TeacherThreadSummary>>.empty();
 
@@ -288,9 +328,7 @@ class FakeReportRepository implements ReportRepository {
     required int fileSizeBytes,
   }) async {
     if (failOnSaveEvidence) {
-      return const ReportResult<ReportEvidence>.failure(
-        'Bukti gagal dicatat.',
-      );
+      return const ReportResult<ReportEvidence>.failure('Bukti gagal dicatat.');
     }
     final ReportEvidence evidence = ReportEvidence(
       id: 'ev-${lastSavedEvidence == null ? 1 : 2}',

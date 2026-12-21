@@ -114,12 +114,15 @@ class _StudentChatEntryPageState extends State<StudentChatEntryPage> {
     if (!mounted) return;
     setState(() => _isBusy = false);
 
-    if (!result.isSuccess) {
+    if (!result.isSuccess || result.data == null) {
+      final bool notFound = result.errorCode == ReportErrorCode.notFound;
       _showPlaceholder(
-        'Kode tiket tidak ditemukan',
+        notFound ? 'Kode tiket tidak ditemukan' : 'Gagal memeriksa kode tiket',
         result.errorMessage ??
-            'Pastikan kode tiket yang kamu masukkan benar dan dibuat dari '
-                'akun ini.',
+            (notFound
+                ? 'Pastikan kode tiket yang kamu masukkan benar dan dibuat '
+                      'dari akun ini.'
+                : 'Periksa koneksi internetmu lalu coba lagi.'),
       );
       return;
     }

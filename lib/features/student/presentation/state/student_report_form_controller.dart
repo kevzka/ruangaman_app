@@ -30,7 +30,8 @@ class ReportLocation {
   /// Rincian lokasi, mis. "Kelas 9B".
   final String detail;
 
-  String get label => detail.isEmpty ? group : '$group - $detail';
+  String get label =>
+      detail.trim().isEmpty ? group : '$group - ${detail.trim()}';
 }
 
 /// Daftar pilihan lokasi sesuai bottom sheet Figma `OV LOC`.
@@ -43,7 +44,7 @@ const List<ReportLocation> kReportLocationOptions = <ReportLocation>[
   ReportLocation('Lapangan', 'Lapangan'),
   ReportLocation('Media Sosial', 'Media sosial'),
   ReportLocation('Grup Chat', 'Grup chat kelas'),
-  ReportLocation('Lainnya', 'Lainnya'),
+  ReportLocation('Lainnya', ''),
 ];
 
 /// Controller formulir laporan siswa (S2, 3 langkah).
@@ -66,6 +67,7 @@ class StudentReportFormController extends ChangeNotifier {
 
   ReportIncidentType? _incidentType;
   ReportLocation? _location;
+  String _otherLocationDetail = '';
   DateTime _occurredAt = DateTime.now();
 
   String _narrative = '';
@@ -86,6 +88,10 @@ class StudentReportFormController extends ChangeNotifier {
   ReportIncidentType? get incidentType => _incidentType;
 
   ReportLocation? get location => _location;
+
+  bool get isOtherLocation => _location?.group == 'Lainnya';
+
+  String get otherLocationDetail => _otherLocationDetail;
 
   DateTime get occurredAt => _occurredAt;
 
@@ -126,8 +132,21 @@ class StudentReportFormController extends ChangeNotifier {
 
   /// Memilih lokasi kejadian.
   void selectLocation(ReportLocation location) {
-    _location = location;
+    _location = location.group == 'Lainnya'
+        ? ReportLocation('Lainnya', _otherLocationDetail)
+        : location;
     _invalidField = null;
+    notifyListeners();
+  }
+
+  void setOtherLocationDetail(String value) {
+    _otherLocationDetail = value;
+    if (isOtherLocation) {
+      _location = ReportLocation('Lainnya', value);
+    }
+    if (_invalidField == 'otherLocation' && value.trim().isNotEmpty) {
+      _invalidField = null;
+    }
     notifyListeners();
   }
 
@@ -173,6 +192,11 @@ class StudentReportFormController extends ChangeNotifier {
       }
       if (_location == null) {
         _invalidField = 'location';
+        notifyListeners();
+        return false;
+      }
+      if (isOtherLocation && _otherLocationDetail.trim().isEmpty) {
+        _invalidField = 'otherLocation';
         notifyListeners();
         return false;
       }

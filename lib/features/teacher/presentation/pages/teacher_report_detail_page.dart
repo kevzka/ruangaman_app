@@ -321,7 +321,7 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
         children: <Widget>[
           _headerIconButton(
             icon: Icons.chevron_left_rounded,
-            onTap: () => context.go(AppRoutes.teacher),
+            onTap: () => context.pop(),
           ),
           const SizedBox(width: AppSpacing.s12),
           Expanded(

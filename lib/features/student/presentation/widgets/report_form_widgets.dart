@@ -265,8 +265,8 @@ class ReportPrivacyNotice extends StatelessWidget {
           Text('Kamu tetap bisa anonim', style: AppTextStyles.h3),
           const SizedBox(height: AppSpacing.s4),
           Text(
-            'Nama kamu tidak ikut terkirim. Foto yang kamu unggah akan '
-            'disamarkan lebih dulu.',
+            'Pilih anonimitas sebelum mengirim. Bukti yang dilampirkan dapat '
+            'dilihat guru yang menangani laporan.',
             style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
           ),
         ],

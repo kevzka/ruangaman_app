@@ -76,6 +76,7 @@ class StudentTicketStatusController extends ChangeNotifier {
     if (code.isEmpty) {
       _state = TicketStatusState.error;
       _errorMessage = 'Masukkan kode tiket terlebih dahulu.';
+      _searchedCode = null;
       _report = null;
       _messages = <ReportMessage>[];
       notifyListeners();
@@ -86,13 +87,17 @@ class StudentTicketStatusController extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    final ReportResult<Report> result = await _repository.findByTicketCode(code);
+    final ReportResult<Report> result = await _repository.findByTicketCode(
+      code,
+    );
     if (!result.isSuccess || result.data == null) {
       _searchedCode = code;
       _report = null;
       _messages = <ReportMessage>[];
-      _state = TicketStatusState.notFound;
       _errorMessage = result.errorMessage;
+      _state = result.errorCode == ReportErrorCode.notFound
+          ? TicketStatusState.notFound
+          : TicketStatusState.error;
       notifyListeners();
       return;
     }
@@ -117,6 +122,7 @@ class StudentTicketStatusController extends ChangeNotifier {
     _report = null;
     _messages = <ReportMessage>[];
     _errorMessage = null;
+    _searchedCode = null;
     notifyListeners();
   }
 }

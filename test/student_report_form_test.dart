@@ -1,4 +1,6 @@
 import 'package:antibully_app/features/reports/domain/entities/report.dart';
+import 'package:antibully_app/app/di/report_scope.dart';
+import 'package:antibully_app/features/student/presentation/pages/student_report_form_page.dart';
 import 'package:antibully_app/features/student/presentation/state/student_report_form_controller.dart';
 import 'package:antibully_app/features/student/presentation/widgets/report_form_widgets.dart';
 import 'package:flutter/material.dart';
@@ -69,6 +71,20 @@ void main() {
       expect(controller.next(), isTrue);
       expect(controller.step, 2);
       expect(controller.invalidField, isNull);
+    });
+
+    test('lokasi lainnya wajib diisi dan masuk ke ringkasan', () {
+      final StudentReportFormController controller =
+          StudentReportFormController(repository: FakeReportRepository());
+      controller.selectIncidentType(ReportIncidentType.verbal);
+      controller.selectLocation(kReportLocationOptions.last);
+
+      expect(controller.next(), isFalse);
+      expect(controller.invalidField, 'otherLocation');
+
+      controller.setOtherLocationDetail('  Ruang musik  ');
+      expect(controller.next(), isTrue);
+      expect(controller.summaryLocationLabel, 'Lainnya - Ruang musik');
     });
 
     test('langkah 2 gagal bila kronologi kosong', () {
@@ -160,5 +176,71 @@ void main() {
         '12 Nov 2025, 09:05',
       );
     });
+  });
+
+  testWidgets('kronologi tetap tampil setelah kembali dari langkah ringkasan', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ReportScope(
+        repository: FakeReportRepository(),
+        child: const MaterialApp(home: StudentReportFormPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Verbal'));
+    await tester.tap(find.text('Pilih lokasi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kelas - Kelas 9B'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    const String narrative = 'Kejadian terjadi di ruang musik.';
+    await tester.enterText(find.byType(TextField), narrative);
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.chevron_left_rounded).first);
+    await tester.pumpAndSettle();
+
+    final TextField field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller?.text, narrative);
+  });
+
+  testWidgets('lokasi lainnya bisa diisi dan muncul pada ringkasan', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ReportScope(
+        repository: FakeReportRepository(),
+        child: const MaterialApp(home: StudentReportFormPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Verbal'));
+    await tester.tap(find.text('Pilih lokasi'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lainnya').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Wajib isi lokasi atau platform lainnya.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField), 'Lapangan belakang');
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Saya melihat kejadian.');
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lainnya - Lapangan belakang'), findsOneWidget);
   });
 }

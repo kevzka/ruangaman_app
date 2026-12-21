@@ -2,12 +2,15 @@ import '../entities/report.dart';
 import '../entities/report_evidence.dart';
 
 /// Hasil operasi laporan: sukses atau gagal dengan pesan ramah pengguna.
+enum ReportErrorCode { notFound }
+
 class ReportResult<T> {
-  const ReportResult.success(this.data) : errorMessage = null;
-  const ReportResult.failure(this.errorMessage) : data = null;
+  const ReportResult.success(this.data) : errorMessage = null, errorCode = null;
+  const ReportResult.failure(this.errorMessage, {this.errorCode}) : data = null;
 
   final T? data;
   final String? errorMessage;
+  final ReportErrorCode? errorCode;
 
   bool get isSuccess => errorMessage == null;
 }
@@ -73,6 +76,15 @@ abstract class ReportRepository {
   /// Membaca pesan-pesan pada satu percakapan.
   Future<ReportResult<List<ReportMessage>>> messages(String reportId);
 
+  /// Daftar laporan siswa yang memiliki pesan guru sesudah batas baca siswa.
+  Future<ReportResult<List<String>>> studentUnreadReportIds();
+
+  /// Menyimpan batas pesan terakhir yang sudah dibaca siswa.
+  Future<ReportResult<void>> markStudentThreadRead({
+    required String reportId,
+    required String lastMessageId,
+  });
+
   /// Menyimpan bahwa guru telah membaca pesan sampai [lastMessageId].
   Future<ReportResult<void>> markTeacherThreadRead({
     required String reportId,
@@ -127,6 +139,9 @@ abstract class ReportRepository {
 
   /// Stream realtime untuk seluruh laporan yang dapat dilihat siswa saat ini.
   Stream<List<Report>> watchMyReports();
+
+  /// Stream realtime untuk daftar laporan siswa dengan pesan guru belum dibaca.
+  Stream<List<String>> watchStudentUnreadReportIds();
 
   /// Stream realtime untuk ringkasan thread yang ditangani guru.
   ///

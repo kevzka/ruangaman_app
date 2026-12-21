@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:antibully_app/app/di/report_scope.dart';
 import 'package:antibully_app/features/reports/domain/entities/report.dart';
+import 'package:antibully_app/features/reports/presentation/state/chat_room_controller.dart';
 import 'package:antibully_app/features/student/presentation/pages/student_chat_list_page.dart';
 import 'package:antibully_app/features/student/presentation/state/student_chat_list_controller.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +34,20 @@ Report buildReport({
     studentName: 'Siswa Anonim',
     teacherName: teacherName,
     lastMessagePreview: preview,
+  );
+}
+
+ReportMessage buildTeacherMessage({
+  required String id,
+  required String reportId,
+  DateTime? createdAt,
+}) {
+  return ReportMessage(
+    id: id,
+    reportId: reportId,
+    content: 'Balasan guru',
+    senderRole: ReportSenderRole.guru,
+    createdAt: createdAt ?? DateTime.now(),
   );
 }
 
@@ -85,6 +100,11 @@ void main() {
           teacherName: null,
           preview: 'Apakah kamu sudah mencoba membicarakannya?',
         ),
+        buildReport(
+          id: 'r3',
+          ticketCode: 'RA-0000-0003',
+          origin: ReportOrigin.form,
+        ),
       ],
     );
 
@@ -98,10 +118,16 @@ void main() {
 
     // Label 'Chat' muncul di header dan di item bottom nav.
     expect(find.text('Chat'), findsNWidgets(2));
-    expect(find.text('2 percakapan'), findsOneWidget);
+    expect(find.text('3 percakapan'), findsOneWidget);
     expect(find.text('RA-0000-0001'), findsOneWidget);
     expect(find.text('RA-0000-0002'), findsOneWidget);
+    expect(find.text('RA-0000-0003'), findsOneWidget);
     expect(find.text('Halo, saya sudah membaca laporanmu.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Mulai Chat Baru'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Mulai Chat Baru'), findsOneWidget);
   });
 
@@ -131,6 +157,30 @@ void main() {
     expect(find.text('Anonymous Teacher'), findsNothing);
   });
 
+  testWidgets('tanggal percakapan lama menampilkan hari dan bulan', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildReport(
+          id: 'r1',
+          ticketCode: 'RA-0000-0001',
+          createdAt: DateTime(2020, 2, 3),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(home: StudentChatListPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('03/02'), findsOneWidget);
+  });
+
   testWidgets('pencarian kode tiket dan filter keterbacaan bekerja', (
     WidgetTester tester,
   ) async {
@@ -143,6 +193,9 @@ void main() {
           status: ReportStatus.open,
           isClaimed: false,
         ),
+      ],
+      messageList: <ReportMessage>[
+        buildTeacherMessage(id: 'm1', reportId: 'r1'),
       ],
     );
 
@@ -167,9 +220,12 @@ void main() {
     expect(find.text('RA-0000-0002'), findsNothing);
   });
 
-  test('penanda belum dibaca hilang setelah percakapan dibuka', () {
+  test('penanda belum dibaca mengikuti balasan guru dan status baca', () async {
     final FakeReportRepository repository = FakeReportRepository(
       reports: <Report>[buildReport(id: 'r1', ticketCode: 'RA-0000-0001')],
+      messageList: <ReportMessage>[
+        buildTeacherMessage(id: 'm1', reportId: 'r1'),
+      ],
     );
 
     final StudentChatListController controller = StudentChatListController(
@@ -177,31 +233,77 @@ void main() {
     );
     final Report report = repository.reports.first;
 
+    await controller.start();
     expect(controller.isUnread(report), isTrue);
-    controller.markAsRead(report.id);
-    expect(controller.isUnread(report), isFalse);
 
+    final ChatRoomController chatController = ChatRoomController(repository);
+    await chatController.start(ticketCode: report.ticketCode);
+    await Future<void>.delayed(Duration.zero);
+    await controller.refresh();
+    expect(controller.isUnread(report), isFalse);
+    expect(repository.studentReadCursors[report.id], 'm1');
+
+    final StudentChatListController reopenedController =
+        StudentChatListController(repository);
+    await reopenedController.start();
+    expect(reopenedController.isUnread(report), isFalse);
+
+    repository.messageList.add(
+      buildTeacherMessage(
+        id: 'm2',
+        reportId: report.id,
+        createdAt: DateTime.now().add(const Duration(seconds: 1)),
+      ),
+    );
+    await controller.refresh();
+    expect(controller.isUnread(report), isTrue);
+
+    reopenedController.dispose();
+    chatController.dispose();
     controller.dispose();
   });
 
-  test('laporan yang belum ditangani guru tidak ditandai belum dibaca', () {
+  test('status belum dibaca mengikuti pembaruan realtime', () async {
+    final StreamController<List<String>> updates =
+        StreamController<List<String>>.broadcast();
     final FakeReportRepository repository = FakeReportRepository(
-      reports: <Report>[
-        buildReport(
-          id: 'r1',
-          ticketCode: 'RA-0000-0001',
-          status: ReportStatus.open,
-          isClaimed: false,
-        ),
-      ],
+      reports: <Report>[buildReport(id: 'r1', ticketCode: 'RA-0000-0001')],
+      studentUnreadReportUpdates: updates.stream,
     );
-
     final StudentChatListController controller = StudentChatListController(
       repository,
     );
 
+    await controller.start();
     expect(controller.isUnread(repository.reports.first), isFalse);
 
+    updates.add(<String>['r1']);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.isUnread(repository.reports.first), isTrue);
+
+    updates.add(<String>[]);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.isUnread(repository.reports.first), isFalse);
+
+    await updates.close();
     controller.dispose();
   });
+
+  test(
+    'laporan yang diklaim tanpa balasan guru tidak ditandai belum dibaca',
+    () async {
+      final FakeReportRepository repository = FakeReportRepository(
+        reports: <Report>[buildReport(id: 'r1', ticketCode: 'RA-0000-0001')],
+      );
+
+      final StudentChatListController controller = StudentChatListController(
+        repository,
+      );
+
+      await controller.start();
+      expect(controller.isUnread(repository.reports.first), isFalse);
+
+      controller.dispose();
+    },
+  );
 }

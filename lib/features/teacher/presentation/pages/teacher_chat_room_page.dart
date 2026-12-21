@@ -277,7 +277,7 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
         ticketCode: report?.ticketCode ?? widget.ticketCode,
         status: _chatStatus(),
         studentName: report?.displayStudentName,
-        onBack: () => context.go(AppRoutes.teacher),
+        onBack: () => context.pop(),
         onStatusTap: _pickStatus,
         onMenuTap: _showMenu,
       ),

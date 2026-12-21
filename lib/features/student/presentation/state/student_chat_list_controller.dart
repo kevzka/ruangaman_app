@@ -24,9 +24,8 @@ enum StudentChatFilter {
 ///
 /// Setiap laporan pada database mewakili satu percakapan dengan guru.
 ///
-/// Halaman ini hanya menampilkan percakapan yang berasal dari **Chat
-/// Langsung** (`origin = 'chat'`). Ticket Form Laporan tampil di halaman
-/// "Laporan Saya".
+/// Semua laporan siswa ditampilkan di sini, baik dibuat lewat Form Laporan
+/// maupun Chat Langsung.
 class StudentChatListController extends ChangeNotifier {
   StudentChatListController(this._repository);
 
@@ -35,21 +34,18 @@ class StudentChatListController extends ChangeNotifier {
   List<Report> _reports = <Report>[];
   bool _isLoading = true;
   String? _errorMessage;
+  String? _unreadErrorMessage;
   String _query = '';
   StudentChatFilter _filter = StudentChatFilter.semua;
   StreamSubscription<List<Report>>? _subscription;
+  StreamSubscription<List<String>>? _unreadSubscription;
+  Set<String> _unreadReportIds = <String>{};
+  bool _isDisposed = false;
 
-  /// Id laporan yang sudah dibuka siswa (tanpa pesan belum terbaca).
-  final Set<String> _readReportIds = <String>{};
-
-  /// Percakapan Chat Langsung saja.
-  List<Report> get allReports => _reports
-      .where((Report report) => report.isFromChat)
-      .toList(growable: false);
+  List<Report> get allReports => _reports;
 
   List<Report> get reports => _reports
       .where((Report report) {
-        // if (!report.isFromChat) return false;
         if (_query.isNotEmpty && !report.ticketCode.contains(_query)) {
           return false;
         }
@@ -65,11 +61,12 @@ class StudentChatListController extends ChangeNotifier {
       .toList(growable: false);
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  String? get unreadErrorMessage => _unreadErrorMessage;
   String get query => _query;
   StudentChatFilter get filter => _filter;
 
   /// Jumlah percakapan yang ditampilkan pada header.
-  int get conversationCount => _reports.length;
+  int get conversationCount => allReports.length;
 
   /// Mengubah kata kunci pencarian kode tiket.
   void setQuery(String value) {
@@ -88,11 +85,14 @@ class StudentChatListController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     await _refresh();
+    await _refreshUnread();
+    if (_isDisposed) return;
     _isLoading = false;
     notifyListeners();
 
     _subscription ??= _repository.watchMyReports().listen(
       (List<Report> data) {
+        if (_isDisposed) return;
         _reports = data;
         notifyListeners();
       },
@@ -100,27 +100,34 @@ class StudentChatListController extends ChangeNotifier {
         // Kegagalan realtime tidak menghapus data terakhir yang tampil.
       },
     );
+    _unreadSubscription ??= _repository.watchStudentUnreadReportIds().listen(
+      (List<String> ids) {
+        if (_isDisposed) return;
+        _unreadReportIds = ids.toSet();
+        _unreadErrorMessage = null;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        if (_isDisposed) return;
+        _unreadErrorMessage = error.toString();
+        notifyListeners();
+      },
+    );
   }
 
-  Future<void> refresh() => _refresh();
-
-  /// Menandai percakapan sebagai sudah dibaca.
-  void markAsRead(String reportId) {
-    if (_readReportIds.add(reportId)) notifyListeners();
+  Future<void> refresh() async {
+    await _refresh();
+    await _refreshUnread();
   }
 
   /// True bila percakapan masih punya balasan guru yang belum dibaca.
-  ///
-  /// Guru hanya bisa mengambil alih laporan sekaligus membalasnya
-  /// (RPC `teacher_reply_and_claim`), sehingga laporan yang sudah ditangani
-  /// berarti ada balasan guru yang menunggu dibaca siswa.
   bool isUnread(Report report) {
-    if (_readReportIds.contains(report.id)) return false;
-    return report.isHandled;
+    return _unreadReportIds.contains(report.id);
   }
 
   Future<void> _refresh() async {
     final ReportResult<List<Report>> result = await _repository.myReports();
+    if (_isDisposed) return;
     if (!result.isSuccess) {
       _errorMessage = result.errorMessage;
       notifyListeners();
@@ -131,9 +138,26 @@ class StudentChatListController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _refreshUnread() async {
+    final ReportResult<List<String>> result = await _repository
+        .studentUnreadReportIds();
+    if (_isDisposed) return;
+    if (!result.isSuccess) {
+      _unreadErrorMessage =
+          result.errorMessage ?? 'Gagal memuat status baca percakapan.';
+      notifyListeners();
+      return;
+    }
+    _unreadErrorMessage = null;
+    _unreadReportIds = (result.data ?? <String>[]).toSet();
+    notifyListeners();
+  }
+
   @override
   void dispose() {
+    _isDisposed = true;
     _subscription?.cancel();
+    _unreadSubscription?.cancel();
     super.dispose();
   }
 }

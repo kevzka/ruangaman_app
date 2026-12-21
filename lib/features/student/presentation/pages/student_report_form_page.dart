@@ -37,10 +37,15 @@ class StudentReportFormPage extends StatefulWidget {
 class _StudentReportFormPageState extends State<StudentReportFormPage> {
   late final StudentReportFormController _controller;
   final ImagePicker _picker = ImagePicker();
+  final TextEditingController _narrativeTextController =
+      TextEditingController();
+  final TextEditingController _otherLocationTextController =
+      TextEditingController();
 
   /// Byte bukti yang dipilih siswa (belum diunggah).
   Uint8List? _evidenceBytes;
   String _evidenceName = 'bukti.png';
+  bool _isSubmittingFlow = false;
 
   @override
   void initState() {
@@ -59,10 +64,13 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
   void dispose() {
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
+    _narrativeTextController.dispose();
+    _otherLocationTextController.dispose();
     super.dispose();
   }
 
   void _handleBack() {
+    if (_isSubmittingFlow) return;
     if (_controller.step > 1) {
       _controller.back();
       return;
@@ -155,22 +163,30 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
   }
 
   Future<void> _handleSubmit() async {
-    final Report? report = await _controller.submit();
-    if (!mounted) return;
+    if (_isSubmittingFlow) return;
+    setState(() => _isSubmittingFlow = true);
+    final Uint8List? evidenceBytes = _evidenceBytes;
+    final String evidenceName = _evidenceName;
+    try {
+      final Report? report = await _controller.submit();
+      if (!mounted) return;
 
-    if (report == null) {
-      _showError(
-        _controller.errorMessage ?? 'Laporan gagal dikirim. Coba lagi.',
+      if (report == null) {
+        _showError(
+          _controller.errorMessage ?? 'Laporan gagal dikirim. Coba lagi.',
+        );
+        return;
+      }
+
+      await _uploadEvidence(report, evidenceBytes, evidenceName);
+
+      if (!mounted) return;
+      context.pushReplacement(
+        '${AppRoutes.studentReportSent}?kode=${Uri.encodeComponent(report.ticketCode)}',
       );
-      return;
+    } finally {
+      if (mounted) setState(() => _isSubmittingFlow = false);
     }
-
-    await _uploadEvidence(report);
-
-    if (!mounted) return;
-    context.pushReplacement(
-      '${AppRoutes.studentReportSent}?kode=${report.ticketCode}',
-    );
   }
 
   /// Mengunggah bukti (bila siswa memilihnya) lalu mencatat metadatanya ke
@@ -179,14 +195,17 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
   /// Bukti bersifat opsional: kegagalan tidak membatalkan laporan yang sudah
   /// terkirim, tetapi kegagalan TIDAK boleh diam-diam — siswa selalu melihat
   /// notifikasi, lalu tetap diarahkan ke S3.
-  Future<void> _uploadEvidence(Report report) async {
-    final Uint8List? bytes = _evidenceBytes;
+  Future<void> _uploadEvidence(
+    Report report,
+    Uint8List? bytes,
+    String fileName,
+  ) async {
     if (bytes == null) return;
 
     final EvidenceUploadResult result = await EvidenceUploader().upload(
       reportId: report.id,
       bytes: bytes,
-      fileName: _evidenceName,
+      fileName: fileName,
     );
     if (!mounted) return;
 
@@ -198,14 +217,15 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
     }
 
     // Tanpa `uploaded_by`: kolom itu diisi trigger server dari auth.uid().
-    final ReportResult<ReportEvidence> saved =
-        await ReportScope.read(context).repository.saveEvidenceMetadata(
-      reportId: report.id,
-      storagePath: result.objectPath!,
-      fileName: _evidenceName,
-      mimeType: result.mimeType!,
-      fileSizeBytes: result.fileSizeBytes!,
-    );
+    final ReportResult<ReportEvidence> saved = await ReportScope.read(context)
+        .repository
+        .saveEvidenceMetadata(
+          reportId: report.id,
+          storagePath: result.objectPath!,
+          fileName: fileName,
+          mimeType: result.mimeType!,
+          fileSizeBytes: result.fileSizeBytes!,
+        );
     if (!mounted) return;
 
     if (!saved.isSuccess) {
@@ -219,10 +239,7 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
   /// Notifikasi non-blocking yang tetap terlihat setelah berpindah ke S3.
   void _showEvidenceNotice(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 4),
-      ),
+      SnackBar(content: Text(message), duration: const Duration(seconds: 4)),
     );
   }
 
@@ -282,7 +299,9 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
       builder: (BuildContext sheetContext) {
         return ReportLocationSheet(
           options: kReportLocationOptions,
-          selectedOption: _controller.location,
+          selectedOption: _controller.isOtherLocation
+              ? kReportLocationOptions.last
+              : _controller.location,
           onSelected: (ReportLocation location) {
             Navigator.of(sheetContext).pop();
             _controller.selectLocation(location);
@@ -357,7 +376,7 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
           child: SizedBox(
             height: 48,
             child: FilledButton(
-              onPressed: _controller.isSubmitting
+              onPressed: _controller.isSubmitting || _isSubmittingFlow
                   ? null
                   : (isLast ? _handleSubmit : _handleNext),
               style: FilledButton.styleFrom(
@@ -366,7 +385,7 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
                 minimumSize: const Size.fromHeight(48),
                 shape: const StadiumBorder(),
               ),
-              child: _controller.isSubmitting
+              child: _controller.isSubmitting || _isSubmittingFlow
                   ? const SizedBox(
                       width: 20,
                       height: 20,
@@ -413,6 +432,22 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
         Text('Lokasi atau platform', style: AppTextStyles.label),
         const SizedBox(height: AppSpacing.s12),
         _buildLocationField(),
+        if (_controller.isOtherLocation) ...<Widget>[
+          const SizedBox(height: AppSpacing.s12),
+          TextField(
+            controller: _otherLocationTextController,
+            maxLength: 100,
+            onChanged: _controller.setOtherLocationDetail,
+            decoration: const InputDecoration(
+              hintText: 'Tulis lokasi atau platform lainnya',
+              counterText: '',
+            ),
+          ),
+          if (_controller.invalidField == 'otherLocation')
+            const ReportValidationError(
+              message: 'Wajib isi lokasi atau platform lainnya.',
+            ),
+        ],
         if (_controller.invalidField == 'location')
           const ReportValidationError(message: 'Wajib pilih lokasi kejadian.'),
         const SizedBox(height: AppSpacing.s24),
@@ -513,6 +548,7 @@ class _StudentReportFormPageState extends State<StudentReportFormPage> {
         Text('Kronologi singkat', style: AppTextStyles.label),
         const SizedBox(height: AppSpacing.s12),
         TextField(
+          controller: _narrativeTextController,
           maxLength: StudentReportFormController.maxNarrativeLength,
           maxLines: 4,
           onChanged: _controller.setNarrative,

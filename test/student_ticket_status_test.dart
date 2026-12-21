@@ -61,13 +61,35 @@ void main() {
     expect(find.text('Mulai chat baru'), findsOneWidget);
   });
 
+  testWidgets('kegagalan server menampilkan state error dan aksi coba lagi', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository repository = FakeReportRepository(
+      failOnFind: true,
+    );
+
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(home: StudentTicketStatusPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'RA-0000-0000');
+    await tester.tap(find.text('Cek'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Gagal memeriksa kode tiket'), findsOneWidget);
+    expect(find.text('Kode tidak ditemukan'), findsNothing);
+    expect(find.text('Coba lagi'), findsOneWidget);
+  });
+
   testWidgets('kode tiket ditemukan menampilkan ringkasan dan riwayat', (
     WidgetTester tester,
   ) async {
     final FakeReportRepository repository = FakeReportRepository(
-      reports: <Report>[
-        buildReport(id: 'r1', ticketCode: 'RA-7K4Q-92XM'),
-      ],
+      reports: <Report>[buildReport(id: 'r1', ticketCode: 'RA-7K4Q-92XM')],
     );
 
     await tester.pumpWidget(
@@ -108,11 +130,25 @@ void main() {
     controller.dispose();
   });
 
+  test('gangguan pencarian tiket menampilkan error, bukan notFound', () async {
+    final FakeReportRepository repository = FakeReportRepository(
+      failOnFind: true,
+    );
+    final StudentTicketStatusController controller =
+        StudentTicketStatusController(repository);
+
+    await controller.check('RA-0000-0000');
+
+    expect(controller.state, TicketStatusState.error);
+    expect(controller.isNotFound, isFalse);
+    expect(controller.errorMessage, 'Gagal terhubung ke server.');
+
+    controller.dispose();
+  });
+
   test('controller berpindah ke state found bila kode valid', () async {
     final FakeReportRepository repository = FakeReportRepository(
-      reports: <Report>[
-        buildReport(id: 'r1', ticketCode: 'RA-7K4Q-92XM'),
-      ],
+      reports: <Report>[buildReport(id: 'r1', ticketCode: 'RA-7K4Q-92XM')],
     );
     final StudentTicketStatusController controller =
         StudentTicketStatusController(repository);
