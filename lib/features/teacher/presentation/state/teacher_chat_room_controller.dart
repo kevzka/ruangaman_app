@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../features/reports/domain/entities/report.dart';
 import '../../../../features/reports/domain/repositories/report_repository.dart';
+import '../../../reports/presentation/state/chat_typing_controller.dart';
 
 /// Controller satu ruang chat guru (G6).
 ///
@@ -21,9 +22,16 @@ import '../../../../features/reports/domain/repositories/report_repository.dart'
 /// "Another teacher already claimed this report" yang ditampilkan ke pengguna
 /// tanpa merusak state yang sudah tampil.
 class TeacherChatRoomController extends ChangeNotifier {
-  TeacherChatRoomController(this._repository);
+  TeacherChatRoomController(this._repository)
+    : _typingController = ChatTypingController(
+        _repository,
+        ReportSenderRole.guru,
+      ) {
+    _typingController.addListener(_onTypingChanged);
+  }
 
   final ReportRepository _repository;
+  final ChatTypingController _typingController;
 
   Report? _report;
   List<ReportMessage> _messages = <ReportMessage>[];
@@ -41,7 +49,9 @@ class TeacherChatRoomController extends ChangeNotifier {
   List<ReportMessage> get messages => _messages;
   bool get isLoading => _isLoading;
   bool get isSending => _isSending;
+  bool get isOtherTyping => _typingController.isOtherTyping;
   String? get errorMessage => _errorMessage;
+  String? get typingErrorMessage => _typingController.errorMessage;
   String? get messagesError => _messagesError;
   bool get isLoadingMessages => _isLoadingMessages;
   String? get readErrorMessage => _readErrorMessage;
@@ -79,6 +89,7 @@ class TeacherChatRoomController extends ChangeNotifier {
     }
 
     _report = result.data;
+    _typingController.start(_report!.id);
     _errorMessage = null;
     await _loadMessages(_report!.id);
 
@@ -125,6 +136,7 @@ class TeacherChatRoomController extends ChangeNotifier {
     final String content = text.trim();
     if (content.isEmpty) return false;
     if (_report == null) return false;
+    _typingController.stopTyping();
 
     _isSending = true;
     _errorMessage = null;
@@ -208,6 +220,14 @@ class TeacherChatRoomController extends ChangeNotifier {
         );
   }
 
+  void onComposerChanged(String text) {
+    _typingController.onComposerChanged(text);
+  }
+
+  void _onTypingChanged() {
+    notifyListeners();
+  }
+
   Future<void> _markReadThrough(String messageId, {bool notify = true}) async {
     final Report? current = _report;
     if (current == null || messageId == _lastMarkedReadMessageId) return;
@@ -229,6 +249,8 @@ class TeacherChatRoomController extends ChangeNotifier {
   @override
   void dispose() {
     _subscription?.cancel();
+    _typingController.removeListener(_onTypingChanged);
+    _typingController.dispose();
     super.dispose();
   }
 }

@@ -1,6 +1,30 @@
+import 'dart:async';
+
 import 'package:antibully_app/features/reports/domain/entities/report.dart';
 import 'package:antibully_app/features/reports/domain/entities/report_evidence.dart';
 import 'package:antibully_app/features/reports/domain/repositories/report_repository.dart';
+
+class FakeChatTypingSession implements ChatTypingSession {
+  final StreamController<bool> _otherTyping = StreamController<bool>.broadcast(
+    sync: true,
+  );
+  final List<bool> sentTypingStates = <bool>[];
+
+  @override
+  Stream<bool> get otherIsTyping => _otherTyping.stream;
+
+  @override
+  Future<void> setTyping(bool isTyping) async {
+    sentTypingStates.add(isTyping);
+  }
+
+  void emitOtherTyping(bool isTyping) {
+    _otherTyping.add(isTyping);
+  }
+
+  @override
+  Future<void> close() => _otherTyping.close();
+}
 
 /// Repository laporan palsu untuk unit test.
 class FakeReportRepository implements ReportRepository {
@@ -24,6 +48,7 @@ class FakeReportRepository implements ReportRepository {
   final Stream<List<String>> studentUnreadReportUpdates;
   final Map<String, String> teacherReadCursors = <String, String>{};
   final Map<String, String> studentReadCursors = <String, String>{};
+  final List<FakeChatTypingSession> typingSessions = <FakeChatTypingSession>[];
 
   /// Daftar bukti yang dikembalikan `evidences`.
   List<ReportEvidence> evidenceList;
@@ -184,6 +209,16 @@ class FakeReportRepository implements ReportRepository {
       );
     }
     return ReportResult<List<ReportMessage>>.success(_messagesFor(reportId));
+  }
+
+  @override
+  ChatTypingSession openTypingSession({
+    required String reportId,
+    required ReportSenderRole senderRole,
+  }) {
+    final FakeChatTypingSession session = FakeChatTypingSession();
+    typingSessions.add(session);
+    return session;
   }
 
   @override

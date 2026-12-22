@@ -20,6 +20,9 @@ class ChatRoomView extends StatelessWidget {
     required this.onQuickReplySelected,
     required this.composerController,
     required this.onSend,
+    this.isOtherTyping = false,
+    this.typingErrorMessage,
+    this.onComposerChanged,
     this.messageTopPadding = AppSpacing.s8,
     this.useSafeArea = false,
   });
@@ -36,6 +39,9 @@ class ChatRoomView extends StatelessWidget {
   final ValueChanged<String> onQuickReplySelected;
   final TextEditingController composerController;
   final VoidCallback onSend;
+  final bool isOtherTyping;
+  final String? typingErrorMessage;
+  final ValueChanged<String>? onComposerChanged;
   final double messageTopPadding;
   final bool useSafeArea;
 
@@ -49,7 +55,24 @@ class ChatRoomView extends StatelessWidget {
           labels: quickReplyLabels,
           onSelected: onQuickReplySelected,
         ),
-        _ChatComposer(controller: composerController, onSend: onSend),
+        if (typingErrorMessage != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s16,
+              vertical: AppSpacing.s4,
+            ),
+            child: Text(
+              typingErrorMessage!,
+              style: AppTextStyles.small.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        _ChatComposer(
+          controller: composerController,
+          onSend: onSend,
+          onChanged: onComposerChanged,
+        ),
       ],
     );
 
@@ -68,7 +91,7 @@ class ChatRoomView extends StatelessWidget {
       return notFoundState;
     }
 
-    if (messages.isEmpty) {
+    if (messages.isEmpty && !isOtherTyping) {
       return emptyState;
     }
 
@@ -81,9 +104,44 @@ class ChatRoomView extends StatelessWidget {
         AppSpacing.s8,
       ),
       children: <Widget>[
-        for (final ReportMessage message in messages)
-          _ChatMessageBubble(message: message, isTeacherView: isTeacherView),
+        if (messages.isEmpty)
+          emptyState
+        else
+          for (final ReportMessage message in messages)
+            _ChatMessageBubble(message: message, isTeacherView: isTeacherView),
+        if (isOtherTyping) const _TypingBubble(),
       ],
+    );
+  }
+}
+
+class _TypingBubble extends StatelessWidget {
+  const _TypingBubble();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 260),
+        margin: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s16,
+          vertical: AppSpacing.s12,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: const Color(0xFFE3E8EE)),
+        ),
+        child: Text(
+          'Mengetik...',
+          style: AppTextStyles.small.copyWith(
+            color: AppColors.textSecondary,
+            fontStyle: FontStyle.italic,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -257,10 +315,15 @@ class _QuickReplyBar extends StatelessWidget {
 }
 
 class _ChatComposer extends StatefulWidget {
-  const _ChatComposer({required this.controller, required this.onSend});
+  const _ChatComposer({
+    required this.controller,
+    required this.onSend,
+    this.onChanged,
+  });
 
   final TextEditingController controller;
   final VoidCallback onSend;
+  final ValueChanged<String>? onChanged;
 
   @override
   State<_ChatComposer> createState() => _ChatComposerState();
@@ -313,6 +376,7 @@ class _ChatComposerState extends State<_ChatComposer> {
               ),
               child: TextField(
                 controller: widget.controller,
+                onChanged: widget.onChanged,
                 minLines: 1,
                 maxLines: 4,
                 style: AppTextStyles.body,

@@ -469,6 +469,18 @@ class SupabaseReportRepository implements ReportRepository {
   }
 
   @override
+  ChatTypingSession openTypingSession({
+    required String reportId,
+    required ReportSenderRole senderRole,
+  }) {
+    final RealtimeChannel channel = client.channel(
+      'report-chat-typing:$reportId',
+      opts: const RealtimeChannelConfig(private: true),
+    );
+    return _SupabaseChatTypingSession(channel: channel, senderRole: senderRole);
+  }
+
+  @override
   Future<ReportResult<List<String>>> studentUnreadReportIds() async {
     try {
       final dynamic rows = await client.rpc('student_unread_report_ids');
@@ -933,4 +945,101 @@ class _TeacherReadCursor {
 
   final String messageId;
   final DateTime readAt;
+}
+
+class _SupabaseChatTypingSession implements ChatTypingSession {
+  _SupabaseChatTypingSession({
+    required RealtimeChannel channel,
+    required ReportSenderRole senderRole,
+  }) : _channel = channel,
+       _senderRole = senderRole {
+    _channel
+        .onBroadcast(
+          event: 'typing',
+          callback: (Map<String, dynamic> payload) {
+            if (_closed || payload['sender_role'] == _senderRole.value) return;
+            final Object? value = payload['is_typing'];
+            if (value is bool && !_otherTyping.isClosed) {
+              _otherTyping.add(value);
+            }
+          },
+        )
+        .subscribe((RealtimeSubscribeStatus status, Object? error) {
+          if (_closed) return;
+          if (status == RealtimeSubscribeStatus.subscribed) {
+            _isSubscribed = true;
+            _flushPendingTyping();
+          } else if (status == RealtimeSubscribeStatus.channelError ||
+              status == RealtimeSubscribeStatus.timedOut) {
+            _isSubscribed = false;
+            _addError(
+              error ?? StateError('Gagal berlangganan status mengetik.'),
+            );
+          } else {
+            _isSubscribed = false;
+          }
+        });
+  }
+
+  final RealtimeChannel _channel;
+  final ReportSenderRole _senderRole;
+  final StreamController<bool> _otherTyping =
+      StreamController<bool>.broadcast();
+  bool _isSubscribed = false;
+  bool _closed = false;
+  bool? _pendingTyping;
+
+  @override
+  Stream<bool> get otherIsTyping => _otherTyping.stream;
+
+  @override
+  Future<void> setTyping(bool isTyping) async {
+    if (_closed) return;
+    if (!_isSubscribed) {
+      _pendingTyping = isTyping;
+      return;
+    }
+    await _sendTyping(isTyping);
+  }
+
+  Future<void> _sendTyping(bool isTyping) async {
+    final ChannelResponse response = await _channel.sendBroadcastMessage(
+      event: 'typing',
+      payload: <String, dynamic>{
+        'sender_role': _senderRole.value,
+        'is_typing': isTyping,
+      },
+    );
+    if (response != ChannelResponse.ok) {
+      throw StateError('Gagal mengirim status mengetik ($response).');
+    }
+  }
+
+  void _flushPendingTyping() {
+    final bool? pendingTyping = _pendingTyping;
+    if (pendingTyping == null) return;
+    _pendingTyping = null;
+    unawaited(
+      _sendTyping(pendingTyping).catchError((
+        Object error,
+        StackTrace stackTrace,
+      ) {
+        _addError(error, stackTrace);
+      }),
+    );
+  }
+
+  void _addError(Object error, [StackTrace? stackTrace]) {
+    if (_otherTyping.isClosed) return;
+    _otherTyping.addError(error, stackTrace);
+  }
+
+  @override
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    _isSubscribed = false;
+    await _channel.unsubscribe();
+    await _otherTyping.close();
+  }
 }

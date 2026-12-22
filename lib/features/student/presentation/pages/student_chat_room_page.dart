@@ -183,6 +183,8 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
       ),
       scrollController: _scrollController,
       messages: _controller.messages,
+      isOtherTyping: _controller.isOtherTyping,
+      typingErrorMessage: _controller.typingErrorMessage,
       isLoading: _controller.isLoading && report == null,
       isNotFound: report == null && !_controller.isNewChat,
       isTeacherView: false,
@@ -196,6 +198,7 @@ class _StudentChatRoomPageState extends State<StudentChatRoomPage> {
       ],
       onQuickReplySelected: _sendMessage,
       composerController: _composerController,
+      onComposerChanged: _controller.onComposerChanged,
       onSend: () => _sendMessage(_composerController.text),
     );
   }

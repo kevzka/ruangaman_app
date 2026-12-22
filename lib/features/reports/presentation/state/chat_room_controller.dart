@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/entities/report.dart';
 import '../../domain/repositories/report_repository.dart';
+import 'chat_typing_controller.dart';
 
 /// Controller satu percakapan laporan (ruang chat siswa S6).
 ///
@@ -28,9 +29,16 @@ import '../../domain/repositories/report_repository.dart';
 /// mengonfirmasi pesan tersimpan. Bila gagal, ikon berubah menjadi tanda
 /// gagal dan pesan tetap terlihat agar siswa tidak kehilangan isi cerita.
 class ChatRoomController extends ChangeNotifier {
-  ChatRoomController(this._repository);
+  ChatRoomController(this._repository)
+    : _typingController = ChatTypingController(
+        _repository,
+        ReportSenderRole.siswa,
+      ) {
+    _typingController.addListener(_onTypingChanged);
+  }
 
   final ReportRepository _repository;
+  final ChatTypingController _typingController;
 
   Report? _report;
 
@@ -87,6 +95,8 @@ class ChatRoomController extends ChangeNotifier {
   }
 
   bool get isLoading => _isLoading;
+  bool get isOtherTyping => _typingController.isOtherTyping;
+  String? get typingErrorMessage => _typingController.errorMessage;
 
   /// True bila masih ada pesan yang belum terkonfirmasi server.
   bool get isSending =>
@@ -101,6 +111,10 @@ class ChatRoomController extends ChangeNotifier {
 
   /// Kode tiket yang dibuat server setelah laporan pertama dibuat.
   String? get ticketCode => _report?.ticketCode;
+
+  void onComposerChanged(String text) {
+    _typingController.onComposerChanged(text);
+  }
 
   /// Memuat percakapan berdasarkan kode tiket yang dipakai siswa.
   ///
@@ -137,6 +151,7 @@ class ChatRoomController extends ChangeNotifier {
     }
 
     _report = reportResult.data;
+    _typingController.start(_report!.id);
     _errorMessage = null;
 
     final ReportResult<List<ReportMessage>> messagesResult = await _repository
@@ -168,6 +183,7 @@ class ChatRoomController extends ChangeNotifier {
     if (content.isEmpty) {
       return false;
     }
+    _typingController.stopTyping();
 
     final String localId =
         'local-${DateTime.now().microsecondsSinceEpoch.toString()}';
@@ -202,6 +218,7 @@ class ChatRoomController extends ChangeNotifier {
         return false;
       }
       _report = created.data;
+      _typingController.start(_report!.id);
       _isNewChat = false;
       _pendingMessages = _pendingMessages
           .map(
@@ -273,6 +290,11 @@ class ChatRoomController extends ChangeNotifier {
         );
   }
 
+  void _onTypingChanged() {
+    if (_isDisposed) return;
+    notifyListeners();
+  }
+
   /// Menyinkronkan data realtime dengan daftar pesan lokal.
   ///
   /// Realtime hanya menampilkan pesan dari server, sehingga pesan optimistic
@@ -334,6 +356,8 @@ class ChatRoomController extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _subscription?.cancel();
+    _typingController.removeListener(_onTypingChanged);
+    _typingController.dispose();
     super.dispose();
   }
 }

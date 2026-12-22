@@ -283,6 +283,8 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
       ),
       scrollController: _scrollController,
       messages: _controller.messages,
+      isOtherTyping: _controller.isOtherTyping,
+      typingErrorMessage: _controller.typingErrorMessage,
       isLoading:
           (_controller.isLoading && report == null) ||
           (_controller.isLoadingMessages &&
@@ -334,6 +336,7 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
       ],
       onQuickReplySelected: _sendMessage,
       composerController: _composerController,
+      onComposerChanged: _controller.onComposerChanged,
       onSend: () => _sendMessage(_composerController.text),
       messageTopPadding: AppSpacing.s12,
       useSafeArea: true,

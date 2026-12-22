@@ -15,6 +15,14 @@ class ReportResult<T> {
   bool get isSuccess => errorMessage == null;
 }
 
+abstract interface class ChatTypingSession {
+  Stream<bool> get otherIsTyping;
+
+  Future<void> setTyping(bool isTyping);
+
+  Future<void> close();
+}
+
 /// Kontrak repository laporan / percakapan.
 ///
 /// Seluruh pembacaan data memakai view bermasking
@@ -78,6 +86,12 @@ abstract class ReportRepository {
 
   /// Membaca pesan-pesan pada satu percakapan.
   Future<ReportResult<List<ReportMessage>>> messages(String reportId);
+
+  /// Membuka kanal realtime privat untuk status mengetik pada satu percakapan.
+  ChatTypingSession openTypingSession({
+    required String reportId,
+    required ReportSenderRole senderRole,
+  });
 
   /// Daftar laporan siswa yang memiliki pesan guru sesudah batas baca siswa.
   Future<ReportResult<List<String>>> studentUnreadReportIds();
