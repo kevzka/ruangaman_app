@@ -93,6 +93,42 @@ void main() {
     expect(find.textContaining('Tandai semua'), findsOneWidget);
   });
 
+  testWidgets('tanggal pesan lama ditampilkan sebagai DD/MM', (
+    WidgetTester tester,
+  ) async {
+    final DateTime oldMessageDate = DateTime.now().subtract(
+      const Duration(days: 5),
+    );
+    final String expectedDate =
+        '${oldMessageDate.day.toString().padLeft(2, '0')}/'
+        '${oldMessageDate.month.toString().padLeft(2, '0')}';
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildClaimedReport(id: 'r1', ticketCode: 'RA-0000-0001'),
+      ],
+      messageList: <ReportMessage>[
+        ReportMessage(
+          id: 'm1',
+          reportId: 'r1',
+          content: 'Pesan lama',
+          senderRole: ReportSenderRole.siswa,
+          createdAt: oldMessageDate,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(home: TeacherMessageListPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(expectedDate), findsOneWidget);
+    expect(find.textContaining('.month'), findsNothing);
+  });
+
   testWidgets('pencarian dan filter menyaring daftar percakapan', (
     WidgetTester tester,
   ) async {

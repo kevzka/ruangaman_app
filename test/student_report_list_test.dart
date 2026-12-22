@@ -148,6 +148,40 @@ void main() {
     expect(find.text('Laporan baru'), findsNothing);
   });
 
+  testWidgets('menampilkan detail status di daftar laporan saat dipilih', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildReport(
+          id: 'r1',
+          ticketCode: 'RA-7K4Q-92XM',
+          title: 'Laporan satu',
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(home: StudentReportListPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Laporan satu'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Laporan Saya'), findsOneWidget);
+    expect(find.text('RA-7K4Q-92XM'), findsOneWidget);
+    expect(find.text('Riwayat laporan'), findsOneWidget);
+    expect(find.text('Lanjutkan Chat'), findsOneWidget);
+    expect(find.text('Kembali ke daftar laporan'), findsOneWidget);
+
+    await tester.tap(find.text('Kembali ke daftar laporan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Laporan satu'), findsOneWidget);
+  });
+
   test('controller memuat laporan dari repository', () async {
     final FakeReportRepository repository = FakeReportRepository(
       reports: <Report>[

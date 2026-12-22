@@ -11,6 +11,7 @@ class FakeReportRepository implements ReportRepository {
     this.failOnFind = false,
     this.sendDelay = Duration.zero,
     this.failOnSend = false,
+    this.failOnLoadMessages = false,
     this.myReportsUpdates = const Stream<List<Report>>.empty(),
     this.studentUnreadReportUpdates = const Stream<List<String>>.empty(),
     this.evidenceList = const <ReportEvidence>[],
@@ -44,6 +45,9 @@ class FakeReportRepository implements ReportRepository {
 
   /// Bila true, `sendMessage` selalu gagal.
   final bool failOnSend;
+
+  /// Bila true, pemuatan pesan selalu gagal.
+  bool failOnLoadMessages;
 
   String? lastTicketCode;
   String? lastMessageContent;
@@ -90,6 +94,15 @@ class FakeReportRepository implements ReportRepository {
   @override
   Future<ReportResult<List<Report>>> myReports() async {
     return ReportResult<List<Report>>.success(reports);
+  }
+
+  @override
+  Future<ReportResult<List<Report>>> myMessageReports() async {
+    return ReportResult<List<Report>>.success(
+      reports
+          .where((Report report) => _messagesFor(report.id).isNotEmpty)
+          .toList(growable: false),
+    );
   }
 
   @override
@@ -165,6 +178,11 @@ class FakeReportRepository implements ReportRepository {
 
   @override
   Future<ReportResult<List<ReportMessage>>> messages(String reportId) async {
+    if (failOnLoadMessages) {
+      return const ReportResult<List<ReportMessage>>.failure(
+        'Gagal memuat pesan percakapan.',
+      );
+    }
     return ReportResult<List<ReportMessage>>.success(_messagesFor(reportId));
   }
 
@@ -294,6 +312,13 @@ class FakeReportRepository implements ReportRepository {
 
   @override
   Stream<List<Report>> watchMyReports() => myReportsUpdates;
+
+  @override
+  Stream<List<Report>> watchMyMessageReports() => myReportsUpdates.map(
+    (List<Report> updatedReports) => updatedReports
+        .where((Report report) => _messagesFor(report.id).isNotEmpty)
+        .toList(growable: false),
+  );
 
   @override
   Stream<List<String>> watchStudentUnreadReportIds() =>

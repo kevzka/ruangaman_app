@@ -129,6 +129,35 @@ class SupabaseReportRepository implements ReportRepository {
   }
 
   @override
+  Future<ReportResult<List<Report>>> myMessageReports() async {
+    final ReportResult<List<Report>> reportsResult = await myReports();
+    if (!reportsResult.isSuccess) {
+      return ReportResult<List<Report>>.failure(
+        reportsResult.errorMessage ?? 'Gagal memuat daftar percakapan.',
+      );
+    }
+
+    final List<Report> reports = reportsResult.data ?? <Report>[];
+    final List<Report> messageReports = <Report>[];
+    for (final Report report in reports) {
+      final ReportResult<List<ReportMessage>> messagesResult = await messages(
+        report.id,
+      );
+      if (!messagesResult.isSuccess) {
+        return ReportResult<List<Report>>.failure(
+          messagesResult.errorMessage ?? 'Gagal memuat pesan percakapan.',
+        );
+      }
+      if ((messagesResult.data ?? <ReportMessage>[]).isNotEmpty) {
+        messageReports.add(report);
+      }
+    }
+    return ReportResult<List<Report>>.success(
+      messageReports.toList(growable: false),
+    );
+  }
+
+  @override
   Future<ReportResult<List<Report>>> teacherReports() async {
     try {
       final List<Map<String, dynamic>> rows = await client
@@ -693,6 +722,15 @@ class SupabaseReportRepository implements ReportRepository {
       table: 'reports',
       channelName: 'student-reports-live',
       read: myReports,
+    );
+  }
+
+  @override
+  Stream<List<Report>> watchMyMessageReports() {
+    return _watchTables<Report>(
+      tables: <String>['reports', 'report_messages'],
+      channelName: 'student-message-reports-live',
+      read: myMessageReports,
     );
   }
 

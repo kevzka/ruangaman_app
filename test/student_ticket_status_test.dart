@@ -114,6 +114,28 @@ void main() {
     expect(find.text('Lanjutkan Chat'), findsOneWidget);
   });
 
+  testWidgets('kode tiket awal langsung diperiksa saat halaman dibuka', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[buildReport(id: 'r1', ticketCode: 'RA-7K4Q-92XM')],
+    );
+
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(
+          home: StudentTicketStatusPage(initialTicketCode: 'RA-7K4Q-92XM'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('RA-7K4Q-92XM'), findsNWidgets(2));
+    expect(find.text('Riwayat laporan'), findsOneWidget);
+    expect(find.text('Lanjutkan Chat'), findsOneWidget);
+  });
+
   test('controller berpindah ke state notFound bila kode salah', () async {
     final FakeReportRepository repository = FakeReportRepository(
       reports: <Report>[],

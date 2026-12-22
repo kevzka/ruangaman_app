@@ -9,6 +9,7 @@ import '../../../../features/reports/domain/entities/report.dart';
 import '../../../../shared/widgets/bottom_nav.dart';
 import '../state/student_report_list_controller.dart';
 import '../widgets/student_report_card.dart';
+import '../widgets/student_ticket_status_found_content.dart';
 
 /// Halaman "Laporan Saya" untuk akun siswa.
 ///
@@ -34,6 +35,7 @@ class StudentReportListPage extends StatefulWidget {
 class _StudentReportListPageState extends State<StudentReportListPage> {
   late final StudentReportListController _controller;
   final TextEditingController _searchController = TextEditingController();
+  Report? _selectedReport;
 
   @override
   void initState() {
@@ -57,8 +59,12 @@ class _StudentReportListPageState extends State<StudentReportListPage> {
     super.dispose();
   }
 
-  /// Membuka ruang chat milik sebuah laporan.
+  /// Menampilkan detail status laporan yang dipilih.
   void _openReport(Report report) {
+    setState(() => _selectedReport = report);
+  }
+
+  void _continueChat(Report report) {
     context.push(
       '${AppRoutes.studentChatRoom}'
       '?kode=${Uri.encodeComponent(report.ticketCode)}'
@@ -118,6 +124,11 @@ class _StudentReportListPageState extends State<StudentReportListPage> {
       return _buildErrorState();
     }
 
+    final Report? selectedReport = _selectedReport;
+    if (selectedReport != null) {
+      return _buildSelectedReport(selectedReport);
+    }
+
     final List<Report> reports = _controller.reports;
 
     return RefreshIndicator(
@@ -163,6 +174,32 @@ class _StudentReportListPageState extends State<StudentReportListPage> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildSelectedReport(Report report) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.side,
+        AppSpacing.s16,
+        AppSpacing.side,
+        AppSpacing.s24,
+      ),
+      children: <Widget>[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _selectedReport = null),
+            icon: const Icon(Icons.chevron_left_rounded),
+            label: const Text('Kembali ke daftar laporan'),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s8),
+        StudentTicketStatusFoundContent(
+          report: report,
+          onContinueChat: () => _continueChat(report),
+        ),
+      ],
     );
   }
 

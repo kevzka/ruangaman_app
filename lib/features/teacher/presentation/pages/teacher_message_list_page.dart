@@ -7,8 +7,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../features/reports/domain/entities/report.dart';
 import '../../../../shared/widgets/bottom_nav.dart';
+import '../../../../shared/widgets/conversation_row.dart';
 import '../state/teacher_message_list_controller.dart';
-import '../widgets/teacher_conversation_row.dart';
 
 /// Halaman "Pesan" untuk akun guru.
 ///
@@ -177,7 +177,7 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
             _buildNoMatchingConversations()
           else
             for (final TeacherThreadSummary thread in threads) ...<Widget>[
-              TeacherConversationRow(
+              ConversationRow(
                 ticketCode: thread.ticketCode,
                 preview: thread.lastMessagePreview ?? thread.report.title,
                 timeLabel: _timeLabel(
@@ -307,7 +307,8 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
     );
   }
 
-  /// Label waktu: "HH:MM" untuk hari ini, "Kemarin" untuk kemarin.
+  /// Label waktu: "HH:MM" untuk hari ini, "Kemarin" untuk kemarin, "DD/MM"
+  /// untuk tanggal yang lebih lama.
   String _timeLabel(DateTime value) {
     final DateTime now = DateTime.now();
     final DateTime date = value.toLocal();
@@ -325,8 +326,8 @@ class _TeacherMessageListPageState extends State<TeacherMessageListPage> {
         date.day == yesterday.day;
     if (isYesterday) return 'Kemarin';
     final String dd = date.day.toString().padLeft(2, '0');
-    final String mm = date.minute.toString().padLeft(2, '0');
-    return '$dd/$date.month $mm';
+    final String month = date.month.toString().padLeft(2, '0');
+    return '$dd/$month';
   }
 }
 

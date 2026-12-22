@@ -126,7 +126,9 @@ GoRouter buildAppRouter(AuthController controller) {
       GoRoute(
         path: AppRoutes.studentTicketStatus,
         builder: (BuildContext context, GoRouterState state) =>
-            const StudentTicketStatusPage(),
+            StudentTicketStatusPage(
+              initialTicketCode: state.uri.queryParameters['kode'],
+            ),
       ),
       GoRoute(
         path: AppRoutes.studentProfile,

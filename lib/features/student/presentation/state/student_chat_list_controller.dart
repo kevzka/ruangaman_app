@@ -22,10 +22,9 @@ enum StudentChatFilter {
 /// asli pelapor tidak pernah masuk ke perangkat, dan diperbarui otomatis
 /// lewat Supabase Realtime.
 ///
-/// Setiap laporan pada database mewakili satu percakapan dengan guru.
+/// Hanya laporan yang memiliki setidaknya satu pesan yang ditampilkan.
 ///
-/// Semua laporan siswa ditampilkan di sini, baik dibuat lewat Form Laporan
-/// maupun Chat Langsung.
+/// Berlaku untuk laporan dari Form Laporan maupun Chat Langsung.
 class StudentChatListController extends ChangeNotifier {
   StudentChatListController(this._repository);
 
@@ -90,7 +89,7 @@ class StudentChatListController extends ChangeNotifier {
     _isLoading = false;
     notifyListeners();
 
-    _subscription ??= _repository.watchMyReports().listen(
+    _subscription ??= _repository.watchMyMessageReports().listen(
       (List<Report> data) {
         if (_isDisposed) return;
         _reports = data;
@@ -126,7 +125,8 @@ class StudentChatListController extends ChangeNotifier {
   }
 
   Future<void> _refresh() async {
-    final ReportResult<List<Report>> result = await _repository.myReports();
+    final ReportResult<List<Report>> result = await _repository
+        .myMessageReports();
     if (_isDisposed) return;
     if (!result.isSuccess) {
       _errorMessage = result.errorMessage;

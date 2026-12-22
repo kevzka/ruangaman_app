@@ -36,6 +36,9 @@ abstract class ReportRepository {
   /// Daftar semua laporan milik siswa saat ini.
   Future<ReportResult<List<Report>>> myReports();
 
+  /// Daftar laporan milik siswa yang memiliki setidaknya satu pesan.
+  Future<ReportResult<List<Report>>> myMessageReports();
+
   /// Daftar laporan yang terlihat oleh guru (antrean terbuka + klaim sendiri).
   ///
   /// Hanya memuat tiket yang dibuat lewat Form Laporan
@@ -139,6 +142,9 @@ abstract class ReportRepository {
 
   /// Stream realtime untuk seluruh laporan yang dapat dilihat siswa saat ini.
   Stream<List<Report>> watchMyReports();
+
+  /// Stream realtime untuk laporan siswa yang memiliki setidaknya satu pesan.
+  Stream<List<Report>> watchMyMessageReports();
 
   /// Stream realtime untuk daftar laporan siswa dengan pesan guru belum dibaca.
   Stream<List<String>> watchStudentUnreadReportIds();

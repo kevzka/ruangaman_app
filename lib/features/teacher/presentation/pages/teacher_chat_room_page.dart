@@ -283,19 +283,48 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
       ),
       scrollController: _scrollController,
       messages: _controller.messages,
-      isLoading: _controller.isLoading && report == null,
+      isLoading:
+          (_controller.isLoading && report == null) ||
+          (_controller.isLoadingMessages &&
+              report != null &&
+              _controller.messages.isEmpty),
       isNotFound: report == null,
       isTeacherView: true,
-      emptyState: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.s24),
-          child: Text(
-            'Belum ada pesan pada percakapan ini.',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
-          ),
-        ),
-      ),
+      emptyState: _controller.messagesError == null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.s24),
+                child: Text(
+                  'Belum ada pesan pada percakapan ini.',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            )
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.s24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      'Gagal memuat pesan: ${_controller.messagesError}',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.body.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.s12),
+                    TextButton(
+                      onPressed: _controller.retryMessages,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
       notFoundState: _buildNotFound(),
       quickReplyLabels: const <String>[
         'Terima kasih',

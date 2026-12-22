@@ -8,7 +8,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../features/reports/domain/entities/report.dart';
 import '../../../../shared/widgets/bottom_nav.dart';
 import '../state/student_ticket_status_controller.dart';
-import '../widgets/ticket_status_widgets.dart';
+import '../widgets/student_ticket_status_found_content.dart';
 
 /// Halaman "Cek Status Tiket" untuk akun siswa (S4).
 ///
@@ -26,7 +26,9 @@ import '../widgets/ticket_status_widgets.dart';
 /// Data diambil dari view bermasking `reports_masked` sehingga identitas asli
 /// pelapor tidak pernah masuk ke perangkat.
 class StudentTicketStatusPage extends StatefulWidget {
-  const StudentTicketStatusPage({super.key});
+  const StudentTicketStatusPage({super.key, this.initialTicketCode});
+
+  final String? initialTicketCode;
 
   @override
   State<StudentTicketStatusPage> createState() =>
@@ -45,6 +47,14 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
       ReportScope.read(context).repository,
     );
     _controller.addListener(_onChanged);
+
+    final String? initialTicketCode = widget.initialTicketCode?.trim();
+    if (initialTicketCode != null && initialTicketCode.isNotEmpty) {
+      _ticketController.text = initialTicketCode;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _checkTicket();
+      });
+    }
   }
 
   void _onChanged() {
@@ -153,7 +163,11 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
       children: <Widget>[
         _buildSearchField(),
         const SizedBox(height: AppSpacing.s24),
-        if (_controller.isFound) ..._buildFoundState(),
+        if (_controller.isFound)
+          StudentTicketStatusFoundContent(
+            report: _controller.report!,
+            onContinueChat: _continueChat,
+          ),
         if (_controller.isNotFound) ..._buildNotFoundState(),
         if (_controller.state == TicketStatusState.error) ..._buildErrorState(),
       ],
@@ -299,111 +313,5 @@ class _StudentTicketStatusPageState extends State<StudentTicketStatusPage> {
         ),
       ],
     ];
-  }
-
-  List<Widget> _buildFoundState() {
-    final Report report = _controller.report!;
-    return <Widget>[
-      TicketSummaryCard(
-        ticketCode: report.ticketCode,
-        categoryLabel: report.category.label,
-        dateLabel: _formatDate(report.createdAt),
-        statusLabel: report.displayStatusLabel,
-        statusColor: _statusColor(report),
-      ),
-      const SizedBox(height: AppSpacing.s16),
-      ReportTimelineCard(entries: _timelineEntries(report)),
-      const SizedBox(height: AppSpacing.s24),
-      SizedBox(
-        width: double.infinity,
-        height: 48,
-        child: FilledButton(
-          onPressed: _continueChat,
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF47637F),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-            ),
-          ),
-          child: const Text('Lanjutkan Chat', style: AppTextStyles.button),
-        ),
-      ),
-    ];
-  }
-
-  /// Menyusun timeline riwayat laporan dari status laporan dan waktunya.
-  List<ReportTimelineEntry> _timelineEntries(Report report) {
-    final List<ReportTimelineEntry> entries = <ReportTimelineEntry>[
-      ReportTimelineEntry(
-        title: 'Laporan dikirim',
-        dateLabel: _formatDate(report.createdAt),
-        color: const Color(0xFF4E9E7F),
-      ),
-    ];
-
-    if (report.isHandled) {
-      entries.add(
-        ReportTimelineEntry(
-          title: 'Diproses guru',
-          dateLabel: _formatDate(
-            report.claimedAt ?? report.updatedAt ?? report.createdAt,
-          ),
-          color: AppColors.warning,
-        ),
-      );
-    }
-
-    if (report.status.isFinished) {
-      entries.add(
-        ReportTimelineEntry(
-          title: 'Selesai',
-          dateLabel: _formatDate(
-            report.resolvedAt ?? report.updatedAt ?? report.createdAt,
-          ),
-          color: AppColors.secondary,
-        ),
-      );
-    } else {
-      entries.add(
-        const ReportTimelineEntry(
-          title: 'Selesai',
-          dateLabel: 'Menunggu tindak lanjut',
-          color: AppColors.border,
-          isPending: true,
-        ),
-      );
-    }
-
-    return entries;
-  }
-
-  Color _statusColor(Report report) {
-    if (report.status.isFinished) return AppColors.secondary;
-    if (report.isClaimed || report.status == ReportStatus.inProgress) {
-      return AppColors.warning;
-    }
-    return AppColors.primary;
-  }
-
-  /// Format tanggal ringkas: "12 Nov 2025, 09:15".
-  String _formatDate(DateTime value) {
-    const List<String> months = <String>[
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    final DateTime date = value.toLocal();
-    final String hh = date.hour.toString().padLeft(2, '0');
-    final String mm = date.minute.toString().padLeft(2, '0');
-    return '${date.day} ${months[date.month - 1]} ${date.year}, $hh:$mm';
   }
 }

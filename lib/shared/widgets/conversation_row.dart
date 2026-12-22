@@ -1,40 +1,25 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/app_tokens.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
 
-/// Satu baris percakapan pada halaman "Pesan" untuk guru.
-///
-/// Sumber desain: Figma `antiBully` -> page `14 Prototype Guru BK` ->
-/// frame `G5` / `G5READ`, kartu percakapan (hotspot
-/// "Hotspot - Percakapan RA-XXXX-XXXX").
-///
-/// Isi baris:
-/// - Kode tiket (biru, semibold) di kiri atas.
-/// - Waktu (mis. "09:42" / "Kemarin") di kanan atas.
-/// - Cuplikan pesan terakhir di kiri bawah.
-class TeacherConversationRow extends StatelessWidget {
-  const TeacherConversationRow({
+/// Shared conversation row used by student and teacher message lists.
+class ConversationRow extends StatelessWidget {
+  const ConversationRow({
     super.key,
     required this.ticketCode,
     required this.preview,
     required this.timeLabel,
     this.unreadCount = 0,
+    this.hasUnread = false,
     this.onTap,
   });
 
-  /// Kode tiket percakapan, misalnya "RA-7K4Q-92XM".
   final String ticketCode;
-
-  /// Cuplikan pesan terakhir.
   final String preview;
-
-  /// Label waktu relatif, misalnya "09:42" atau "Kemarin".
   final String timeLabel;
-
-  /// Jumlah pesan yang belum dibaca guru.
   final int unreadCount;
-
+  final bool hasUnread;
   final VoidCallback? onTap;
 
   @override
@@ -91,6 +76,16 @@ class TeacherConversationRow extends StatelessWidget {
                   if (unreadCount > 0) ...<Widget>[
                     const SizedBox(height: AppSpacing.s8),
                     _UnreadBadge(count: unreadCount),
+                  ] else if (hasUnread) ...<Widget>[
+                    const SizedBox(height: AppSpacing.s8),
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -102,7 +97,6 @@ class TeacherConversationRow extends StatelessWidget {
   }
 }
 
-/// Lencana jumlah pesan belum dibaca (lingkaran biru).
 class _UnreadBadge extends StatelessWidget {
   const _UnreadBadge({required this.count});
 

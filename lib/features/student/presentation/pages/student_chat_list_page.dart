@@ -7,8 +7,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../features/reports/domain/entities/report.dart';
 import '../../../../shared/widgets/bottom_nav.dart';
+import '../../../../shared/widgets/conversation_row.dart';
 import '../state/student_chat_list_controller.dart';
-import '../widgets/student_chat_row.dart';
 
 /// Halaman "Chat Saya" untuk akun siswa.
 ///
@@ -22,8 +22,9 @@ import '../widgets/student_chat_row.dart';
 ///   belum dibaca.
 /// - CTA "Mulai Chat Baru" yang langsung membuka ruang chat baru (S6).
 ///
-/// Data diambil dari view bermasking `reports_masked` dan diperbarui
-/// realtime lewat Supabase.
+/// Hanya laporan dengan pesan tersimpan yang ditampilkan. Data laporan
+/// diambil dari view bermasking `reports_masked`, pesan dibaca dari
+/// `report_messages_masked`, dan daftar diperbarui realtime lewat Supabase.
 class StudentChatListPage extends StatefulWidget {
   const StudentChatListPage({super.key});
 
@@ -159,10 +160,9 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
             _buildCta(),
           ] else ...<Widget>[
             for (final Report report in reports) ...<Widget>[
-              StudentChatRow(
+              ConversationRow(
                 ticketCode: report.ticketCode,
-                initials: _ticketCodeInitials(report.ticketCode),
-                lastMessage: _lastMessage(report),
+                preview: _lastMessage(report),
                 timeLabel: _timeLabel(report.createdAt),
                 hasUnread: _controller.isUnread(report),
                 onTap: () => _openConversation(report),
@@ -329,11 +329,6 @@ class _StudentChatListPageState extends State<StudentChatListPage> {
         ],
       ),
     );
-  }
-
-  String _ticketCodeInitials(String ticketCode) {
-    final int end = ticketCode.length < 2 ? ticketCode.length : 2;
-    return ticketCode.substring(0, end).toUpperCase();
   }
 
   /// Cuplikan pesan terakhir pada baris percakapan.

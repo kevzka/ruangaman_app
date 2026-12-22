@@ -51,6 +51,19 @@ ReportMessage buildTeacherMessage({
   );
 }
 
+ReportMessage buildStudentMessage({
+  required String id,
+  required String reportId,
+}) {
+  return ReportMessage(
+    id: id,
+    reportId: reportId,
+    content: 'Pesan siswa',
+    senderRole: ReportSenderRole.siswa,
+    createdAt: DateTime.now(),
+  );
+}
+
 void main() {
   test(
     'realtime siswa memperbarui daftar dengan laporan milik siswa',
@@ -61,6 +74,10 @@ void main() {
         reports: <Report>[
           buildReport(id: 'r1', ticketCode: 'RA-0000-0001'),
           buildReport(id: 'r2', ticketCode: 'RA-0000-0002'),
+        ],
+        messageList: <ReportMessage>[
+          buildTeacherMessage(id: 'm1', reportId: 'r1'),
+          buildTeacherMessage(id: 'm2', reportId: 'r2'),
         ],
         myReportsUpdates: updates.stream,
       );
@@ -106,6 +123,11 @@ void main() {
           origin: ReportOrigin.form,
         ),
       ],
+      messageList: <ReportMessage>[
+        buildTeacherMessage(id: 'm1', reportId: 'r1'),
+        buildTeacherMessage(id: 'm2', reportId: 'r2'),
+        buildTeacherMessage(id: 'm3', reportId: 'r3'),
+      ],
     );
 
     await tester.pumpWidget(
@@ -142,6 +164,9 @@ void main() {
           teacherName: 'Anonymous Teacher',
         ),
       ],
+      messageList: <ReportMessage>[
+        buildTeacherMessage(id: 'm1', reportId: 'r1'),
+      ],
     );
 
     await tester.pumpWidget(
@@ -167,6 +192,9 @@ void main() {
           ticketCode: 'RA-0000-0001',
           createdAt: DateTime(2020, 2, 3),
         ),
+      ],
+      messageList: <ReportMessage>[
+        buildTeacherMessage(id: 'm1', reportId: 'r1'),
       ],
     );
 
@@ -196,6 +224,7 @@ void main() {
       ],
       messageList: <ReportMessage>[
         buildTeacherMessage(id: 'm1', reportId: 'r1'),
+        buildStudentMessage(id: 'm2', reportId: 'r2'),
       ],
     );
 
@@ -219,6 +248,65 @@ void main() {
     expect(find.text('RA-0000-0001'), findsOneWidget);
     expect(find.text('RA-0000-0002'), findsNothing);
   });
+
+  testWidgets('hanya menampilkan laporan yang punya pesan tersimpan', (
+    WidgetTester tester,
+  ) async {
+    final FakeReportRepository repository = FakeReportRepository(
+      reports: <Report>[
+        buildReport(id: 'with-message', ticketCode: 'RA-0000-0001'),
+        buildReport(id: 'without-message', ticketCode: 'RA-0000-0002'),
+      ],
+      messageList: <ReportMessage>[
+        buildTeacherMessage(id: 'm1', reportId: 'with-message'),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ReportScope(
+        repository: repository,
+        child: const MaterialApp(home: StudentChatListPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 percakapan'), findsOneWidget);
+    expect(find.text('RA-0000-0001'), findsOneWidget);
+    expect(find.text('RA-0000-0002'), findsNothing);
+  });
+
+  test(
+    'refresh hanya menampilkan laporan yang punya pesan tersimpan',
+    () async {
+      final FakeReportRepository repository = FakeReportRepository(
+        reports: <Report>[
+          buildReport(id: 'r1', ticketCode: 'RA-0000-0001'),
+          buildReport(id: 'r2', ticketCode: 'RA-0000-0002'),
+        ],
+        messageList: <ReportMessage>[
+          buildTeacherMessage(id: 'm1', reportId: 'r1'),
+        ],
+      );
+      final StudentChatListController controller = StudentChatListController(
+        repository,
+      );
+
+      await controller.start();
+      expect(
+        controller.reports.map((Report report) => report.ticketCode),
+        <String>['RA-0000-0001'],
+      );
+
+      repository.messageList.add(buildTeacherMessage(id: 'm2', reportId: 'r2'));
+      await controller.refresh();
+
+      expect(
+        controller.reports.map((Report report) => report.ticketCode),
+        <String>['RA-0000-0001', 'RA-0000-0002'],
+      );
+      controller.dispose();
+    },
+  );
 
   test('penanda belum dibaca mengikuti balasan guru dan status baca', () async {
     final FakeReportRepository repository = FakeReportRepository(

@@ -30,6 +30,8 @@ class TeacherChatRoomController extends ChangeNotifier {
   bool _isLoading = true;
   bool _isSending = false;
   String? _errorMessage;
+  String? _messagesError;
+  bool _isLoadingMessages = false;
   String? _readErrorMessage;
   String? _lastMarkedReadMessageId;
 
@@ -40,6 +42,8 @@ class TeacherChatRoomController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isSending => _isSending;
   String? get errorMessage => _errorMessage;
+  String? get messagesError => _messagesError;
+  bool get isLoadingMessages => _isLoadingMessages;
   String? get readErrorMessage => _readErrorMessage;
 
   /// True bila guru lain sudah mengklaim laporan ini lebih dulu.
@@ -76,21 +80,43 @@ class TeacherChatRoomController extends ChangeNotifier {
 
     _report = result.data;
     _errorMessage = null;
-
-    final ReportResult<List<ReportMessage>> messagesResult = await _repository
-        .messages(_report!.id);
-    if (messagesResult.isSuccess) {
-      _messages = messagesResult.data ?? <ReportMessage>[];
-      if (_messages.isNotEmpty) {
-        await _markReadThrough(_messages.last.id, notify: false);
-      }
-    }
+    await _loadMessages(_report!.id);
 
     _isLoading = false;
     notifyListeners();
 
     _subscribe(_report!.id);
     return true;
+  }
+
+  /// Mencoba ulang pemuatan pesan setelah gagal.
+  Future<void> retryMessages() async {
+    final Report? current = _report;
+    if (current == null || _isLoadingMessages) return;
+
+    _isLoadingMessages = true;
+    notifyListeners();
+    await _loadMessages(current.id);
+    notifyListeners();
+  }
+
+  Future<void> _loadMessages(String reportId) async {
+    _isLoadingMessages = true;
+    final ReportResult<List<ReportMessage>> result = await _repository.messages(
+      reportId,
+    );
+    _isLoadingMessages = false;
+
+    if (!result.isSuccess) {
+      _messagesError = result.errorMessage ?? 'Gagal memuat pesan percakapan.';
+      return;
+    }
+
+    _messagesError = null;
+    _messages = result.data ?? <ReportMessage>[];
+    if (_messages.isNotEmpty) {
+      await _markReadThrough(_messages.last.id, notify: false);
+    }
   }
 
   /// Mengirim balasan guru. Laporan otomatis diklaim bila belum ada guru
@@ -169,6 +195,8 @@ class TeacherChatRoomController extends ChangeNotifier {
         .listen(
           (List<ReportMessage> data) {
             _messages = data;
+            _messagesError = null;
+            _isLoadingMessages = false;
             if (data.isNotEmpty && data.last.id != _lastMarkedReadMessageId) {
               _markReadThrough(data.last.id);
             }
