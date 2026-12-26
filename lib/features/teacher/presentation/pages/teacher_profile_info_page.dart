@@ -28,7 +28,6 @@ class TeacherProfileInfoPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.backgroundMint,
       body: SafeArea(
-        bottom: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.side,

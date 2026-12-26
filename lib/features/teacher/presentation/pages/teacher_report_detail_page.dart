@@ -97,6 +97,7 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
   void _openStatusSheet() {
     showModalBottomSheet<void>(
       context: context,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: AppColors.backgroundSoft,
       shape: const RoundedRectangleBorder(
@@ -215,6 +216,7 @@ class _TeacherReportDetailPageState extends State<TeacherReportDetailPage> {
   void _openMenu() {
     showModalBottomSheet<void>(
       context: context,
+      useSafeArea: true,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(

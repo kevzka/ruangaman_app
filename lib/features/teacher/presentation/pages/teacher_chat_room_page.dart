@@ -103,43 +103,46 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
   void _showError(String message) {
     showModalBottomSheet<void>(
       context: context,
+      useSafeArea: true,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (BuildContext sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.all(AppSpacing.s24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                _controller.isClaimedByOtherTeacher
-                    ? 'Laporan sudah ditangani guru lain'
-                    : 'Balasan gagal dikirim',
-                style: AppTextStyles.h2,
-              ),
-              const SizedBox(height: AppSpacing.s8),
-              Text(
-                message,
-                style: AppTextStyles.body.copyWith(
-                  color: AppColors.textSecondary,
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.s24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  _controller.isClaimedByOtherTeacher
+                      ? 'Laporan sudah ditangani guru lain'
+                      : 'Balasan gagal dikirim',
+                  style: AppTextStyles.h2,
                 ),
-              ),
-              const SizedBox(height: AppSpacing.s24),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    minimumSize: const Size.fromHeight(44),
+                const SizedBox(height: AppSpacing.s8),
+                Text(
+                  message,
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.textSecondary,
                   ),
-                  child: const Text('Tutup'),
                 ),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.s24),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                    child: const Text('Tutup'),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -150,6 +153,7 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
     final TeacherChatStatus? picked =
         await showModalBottomSheet<TeacherChatStatus>(
           context: context,
+          useSafeArea: true,
           backgroundColor: AppColors.white,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -213,6 +217,7 @@ class _TeacherChatRoomPageState extends State<TeacherChatRoomPage> {
   void _showMenu() {
     showModalBottomSheet<void>(
       context: context,
+      useSafeArea: true,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),

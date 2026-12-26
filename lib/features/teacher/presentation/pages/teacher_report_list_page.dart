@@ -31,7 +31,9 @@ class _TeacherReportListPageState extends State<TeacherReportListPage> {
   @override
   void initState() {
     super.initState();
-    _controller = TeacherReportListController(ReportScope.read(context).repository);
+    _controller = TeacherReportListController(
+      ReportScope.read(context).repository,
+    );
     _controller.addListener(_onChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _controller.start());
   }
@@ -60,10 +62,7 @@ class _TeacherReportListPageState extends State<TeacherReportListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundMint,
-      body: SafeArea(
-        bottom: false,
-        child: _buildBody(),
-      ),
+      body: SafeArea(bottom: false, child: _buildBody()),
       bottomNavigationBar: const AppBottomNav(
         currentIndex: 1,
         items: AppBottomNav.teacherItems,
@@ -101,9 +100,7 @@ class _TeacherReportListPageState extends State<TeacherReportListPage> {
             controller: _searchController,
             onChanged: _controller.setQuery,
             textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(
-              hintText: 'RA-XXXX-XXXX',
-            ),
+            decoration: const InputDecoration(hintText: 'RA-XXXX-XXXX'),
           ),
           const SizedBox(height: AppSpacing.s16),
           _buildFilterRow(),
@@ -171,10 +168,13 @@ class _TeacherReportListPageState extends State<TeacherReportListPage> {
 
     await showModalBottomSheet<void>(
       context: context,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) {
         return StatefulBuilder(
@@ -197,9 +197,10 @@ class _TeacherReportListPageState extends State<TeacherReportListPage> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.s16),
-                    Text('Filter laporan', style: AppTextStyles.h1.copyWith(
-                      fontSize: 22,
-                    )),
+                    Text(
+                      'Filter laporan',
+                      style: AppTextStyles.h1.copyWith(fontSize: 22),
+                    ),
                     const SizedBox(height: AppSpacing.s16),
                     Text(
                       'Jenis kejadian',
@@ -320,7 +321,9 @@ class _TeacherReportListPageState extends State<TeacherReportListPage> {
               _controller.errorMessage ??
                   'Periksa koneksi internetmu lalu coba lagi.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: AppSpacing.s24),
             SizedBox(
@@ -390,9 +393,10 @@ class _DateField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label, style: AppTextStyles.body.copyWith(
-          color: AppColors.textSecondary,
-        )),
+        Text(
+          label,
+          style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+        ),
         const SizedBox(height: AppSpacing.s4),
         InkWell(
           onTap: () => _pickDate(context),

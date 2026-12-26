@@ -247,6 +247,7 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
   void _showInfoSheet(String title, String message) {
     showModalBottomSheet<void>(
       context: context,
+      useSafeArea: true,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -254,21 +255,23 @@ class _StudentProfilePageState extends State<StudentProfilePage> {
         ),
       ),
       builder: (BuildContext sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.all(AppSpacing.s24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(title, style: AppTextStyles.h2),
-              const SizedBox(height: AppSpacing.s8),
-              Text(
-                message,
-                style: AppTextStyles.body.copyWith(
-                  color: AppColors.textSecondary,
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.s24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(title, style: AppTextStyles.h2),
+                const SizedBox(height: AppSpacing.s8),
+                Text(
+                  message,
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

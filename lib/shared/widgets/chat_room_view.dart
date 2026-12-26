@@ -24,7 +24,7 @@ class ChatRoomView extends StatelessWidget {
     this.typingErrorMessage,
     this.onComposerChanged,
     this.messageTopPadding = AppSpacing.s8,
-    this.useSafeArea = false,
+    this.useSafeArea = true,
   });
 
   final Widget header;
@@ -78,7 +78,7 @@ class ChatRoomView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: useSafeArea ? SafeArea(bottom: false, child: content) : content,
+      body: useSafeArea ? SafeArea(child: content) : content,
     );
   }
 

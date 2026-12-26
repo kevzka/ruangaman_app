@@ -319,29 +319,34 @@ class _TeacherEvidencePhotoViewerState
           ),
         ],
       ),
-      body: PhotoView(
-        imageProvider: CachedNetworkImageProvider(
-          widget.signedUrl,
-          cacheKey: widget.cacheKey,
-        ),
-        controller: _photoController,
-        scaleStateController: _scaleStateController,
-        initialScale: PhotoViewComputedScale.contained,
-        minScale: PhotoViewComputedScale.contained,
-        maxScale: PhotoViewComputedScale.covered * 4,
-        backgroundDecoration: const BoxDecoration(color: Colors.black),
-        heroAttributes: PhotoViewHeroAttributes(tag: widget.heroTag),
-        loadingBuilder: (BuildContext context, ImageChunkEvent? event) =>
-            const Center(child: CircularProgressIndicator(color: Colors.white)),
-        errorBuilder:
-            (BuildContext context, Object error, StackTrace? stackTrace) =>
-                const Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: Colors.white70,
-                    size: 48,
+      body: SafeArea(
+        top: false,
+        child: PhotoView(
+          imageProvider: CachedNetworkImageProvider(
+            widget.signedUrl,
+            cacheKey: widget.cacheKey,
+          ),
+          controller: _photoController,
+          scaleStateController: _scaleStateController,
+          initialScale: PhotoViewComputedScale.contained,
+          minScale: PhotoViewComputedScale.contained,
+          maxScale: PhotoViewComputedScale.covered * 4,
+          backgroundDecoration: const BoxDecoration(color: Colors.black),
+          heroAttributes: PhotoViewHeroAttributes(tag: widget.heroTag),
+          loadingBuilder: (BuildContext context, ImageChunkEvent? event) =>
+              const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              ),
+          errorBuilder:
+              (BuildContext context, Object error, StackTrace? stackTrace) =>
+                  const Center(
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      color: Colors.white70,
+                      size: 48,
+                    ),
                   ),
-                ),
+        ),
       ),
     );
   }

@@ -39,7 +39,6 @@ class _StudentReportSentPageState extends State<StudentReportSentPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        bottom: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.side,
